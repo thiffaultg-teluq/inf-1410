@@ -1,8 +1,8 @@
-﻿### Users
+﻿### User
 
 Comptes des utilisateurs de la plateforme. Contient les informations d'identité, l'adresse courriel servant à la connexion, le mot de passe haché ainsi que la date du dernier changement de mot de passe.
 
-|     |                     | Champ        |
+|     | Champ               | Type         |
 | --- | ------------------- | ------------ |
 | PK  | `Id`                | BIGINT       |
 |     | `FirstName`         | VARCHAR(96)  |
@@ -209,3 +209,39 @@ Table d'association entre les items et les mots-clés (relation plusieurs-à-plu
 | ------ | ----------- | ------ |
 | PK, FK | `ItemId`    | BIGINT |
 | PK, FK | `KeywordId` | BIGINT |
+
+### Cart
+
+Panier d'achat d'un utilisateur. Regroupe les items qu'il souhaite acheter avant de passer sa commande; `DateUpdated` indique la dernière modification du panier (ajout ou retrait d'un item).
+
+|     | Champ         | Type        |
+| --- | ------------- | ----------- |
+| PK  | `Id`          | BIGINT      |
+| FK  | `UserId`      | BIGINT      |
+|     | `DateUpdated` | TIMESTAMPTZ |
+
+### CartItem
+
+Table d'association entre un panier et les items qu'il contient (relation plusieurs-à-plusieurs). `DateAdded` conserve le moment où l'item a été ajouté au panier.
+
+|        | Champ       | Type        |
+| ------ | ----------- | ----------- |
+| PK, FK | `CartId`    | BIGINT      |
+| PK, FK | `ItemId`    | BIGINT      |
+|        | `DateAdded` | TIMESTAMPTZ |
+
+### Order
+
+Commande passée par un utilisateur à partir de son panier. Conserve les montants calculés au moment du paiement (sous-total, TPS, TVQ et total), la devise et la date du paiement, afin que la commande reste exacte même si les prix des items changent par la suite.
+
+|     | Champ         | Type           |
+| --- | ------------- | -------------- |
+| PK  | `Id`          | BIGINT         |
+| FK  | `UserId`      | BIGINT         |
+| FK  | `CartId`      | BIGINT         |
+|     | `Subtotal`    | DECIMAL(10, 2) |
+|     | `GST`         | DECIMAL(10, 2) |
+|     | `QST`         | DECIMAL(10, 2) |
+|     | `Total`       | DECIMAL(10, 2) |
+|     | `Currency`    | CHAR(3)        |
+|     | `DatePayment` | TIMESTAMPTZ    |
