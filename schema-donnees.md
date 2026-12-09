@@ -1,6 +1,10 @@
-﻿## Diagramme entité-relation
+﻿## Diagrammes entité-relation
+
+Le schéma est d'abord présenté dans un diagramme complet, puis découpé en cinq diagrammes thématiques plus faciles à lire. Les tables centrales (`User`, `Item`, `Participation`, `Order`, `SellerOrder`) apparaissent dans plusieurs diagrammes : ce sont les points de jonction entre les thèmes.
 
 Lecture d'un lien : `A ||--o{ B` signifie qu'un `A` est lié à zéro ou plusieurs `B`, et que chaque `B` est lié à exactement un `A`. Symboles : `||` exactement un, `|o` zéro ou un, `o{` zéro ou plusieurs, `|{` un ou plusieurs. Un trait plein (`--`) indique une relation identifiante (la clé étrangère fait partie de la clé primaire); un pointillé (`..`), une relation non identifiante.
+
+### Vue d'ensemble
 
 ```mermaid
 erDiagram
@@ -46,6 +50,86 @@ erDiagram
     Item ||..o{ OrderItem : "est vendu comme"
 
     %% Paiements et remboursements
+    User ||..o{ Payment : "effectue"
+    Participation |o..o{ Payment : "frais payés par"
+    Order |o..o{ Payment : "payée par"
+    PaymentStatus ||..o{ Payment : "qualifie"
+    Payment ||..o{ Refund : "est remboursé par"
+    SellerOrder |o..o{ Refund : "est remboursée par"
+    User ||..o{ Refund : "demande (RequestedBy)"
+```
+
+### Utilisateurs, rôles et permissions
+
+Un utilisateur reçoit des rôles, éventuellement limités à une région, et chaque rôle regroupe des permissions.
+
+```mermaid
+erDiagram
+    User ||..o{ PasswordReset : "demande"
+    User ||..o{ UserRole : "reçoit"
+    User ||..o{ UserRole : "attribue (AssignedBy)"
+    Role ||..o{ UserRole : "est attribué via"
+    Region |o..o{ UserRole : "limite la portée de"
+    Role ||--o{ RolePermission : "accorde"
+    Permission ||--o{ RolePermission : "est accordée via"
+```
+
+### Régions et ventes de garage
+
+Une région couvre des préfixes de code postal et accueille des ventes de garage, auxquelles les utilisateurs s'inscrivent.
+
+```mermaid
+erDiagram
+    Region ||--o{ RegionPostalCodePrefix : "couvre"
+    Region ||..o{ GarageSale : "accueille"
+    GarageSaleStatus ||..o{ GarageSale : "qualifie"
+    User ||..o{ Participation : "s'inscrit"
+    GarageSale ||..o{ Participation : "reçoit"
+    ParticipationStatus ||..o{ Participation : "qualifie"
+```
+
+### Items
+
+Un item appartient à un vendeur, est classé dans une catégorie, peut être offert dans plusieurs ventes de garage et porte des photos et des mots-clés.
+
+```mermaid
+erDiagram
+    User ||..o{ Item : "met en vente"
+    Category ||..o{ Item : "classe"
+    ItemStatus ||..o{ Item : "qualifie"
+    Item ||--o{ ItemParticipation : "est offert dans"
+    Participation ||--o{ ItemParticipation : "offre"
+    Item ||..o{ ItemPhoto : "est illustré par"
+    Item ||--o{ ItemKeyword : "est étiqueté par"
+    Keyword ||--o{ ItemKeyword : "étiquette"
+```
+
+### Panier et commandes
+
+L'acheteur remplit son panier; à la caisse, une commande est créée puis divisée en une partie par vendeur, chacune contenant les items vendus.
+
+```mermaid
+erDiagram
+    User ||--o| SellerAccount : "possède"
+    User ||..o| Cart : "possède"
+    Cart ||--o{ CartItem : "contient"
+    Item ||--o{ CartItem : "est ajouté à"
+    User |o..o{ Order : "achète (BuyerUserId)"
+    OrderStatus ||..o{ Order : "qualifie"
+    Order ||..|{ SellerOrder : "se divise en"
+    User ||..o{ SellerOrder : "vend (SellerUserId)"
+    Participation ||..o{ SellerOrder : "lieu de récupération"
+    SellerOrderStatus ||..o{ SellerOrder : "qualifie"
+    SellerOrder ||..|{ OrderItem : "contient"
+    Item ||..o{ OrderItem : "est vendu comme"
+```
+
+### Paiements et remboursements
+
+Un paiement règle soit les frais d'inscription d'une participation, soit une commande en ligne; il peut être remboursé en tout ou pour la partie d'un seul vendeur.
+
+```mermaid
+erDiagram
     User ||..o{ Payment : "effectue"
     Participation |o..o{ Payment : "frais payés par"
     Order |o..o{ Payment : "payée par"
