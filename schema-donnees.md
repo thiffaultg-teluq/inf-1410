@@ -1,8 +1,8 @@
-﻿## Diagrammes entité-relation
+## Diagrammes entité-relation
 
 Le schéma est d'abord présenté dans un diagramme complet, puis découpé en cinq diagrammes thématiques plus faciles à lire. Les tables centrales (`User`, `Item`, `Participation`, `Order`, `SellerOrder`) apparaissent dans plusieurs diagrammes : ce sont les points de jonction entre les thèmes.
 
-Lecture d'un lien : `A ||--o{ B` signifie qu'un `A` est lié à zéro ou plusieurs `B`, et que chaque `B` est lié à exactement un `A`. Symboles : `||` exactement un, `|o` zéro ou un, `o{` zéro ou plusieurs, `|{` un ou plusieurs. Un trait plein (`--`) indique une relation identifiante (la clé étrangère fait partie de la clé primaire); un pointillé (`..`), une relation non identifiante.
+Lecture d'un lien : `A ||--o{ B` signifie qu'un `A` est lié à zéro ou plusieurs `B`, et que chaque `B` est lié à exactement un `A`. Symboles : `||` exactement un, `|o` zéro ou un, `o{` zéro ou plusieurs, `|{` un ou plusieurs. Un trait plein (`--`) indique une relation identifiante (la clé étrangère fait partie de la clé primaire); un pointillé (`..`), une relation non identifiante. L'étiquette de chaque lien décrit la relation. Les clés étrangères, qui suivent toutes la convention `[Rôle]<TableCible>Id` (ex. `ItemId`, `BuyerUserId`, `AssignedByUserId`), figurent dans la colonne « Référence » des tableaux.
 
 ### Vue d'ensemble
 
@@ -11,7 +11,7 @@ erDiagram
     %% Utilisateurs, rôles et permissions
     User ||..o{ PasswordReset : "demande"
     User ||..o{ UserRole : "reçoit"
-    User ||..o{ UserRole : "attribue (AssignedBy)"
+    User ||..o{ UserRole : "attribue"
     Role ||..o{ UserRole : "est attribué via"
     Region |o..o{ UserRole : "limite la portée de"
     Role ||--o{ RolePermission : "accorde"
@@ -40,10 +40,10 @@ erDiagram
     User ||..o| Cart : "possède"
     Cart ||--o{ CartItem : "contient"
     Item ||--o{ CartItem : "est ajouté à"
-    User |o..o{ Order : "achète (BuyerUserId)"
+    User |o..o{ Order : "achète"
     OrderStatus ||..o{ Order : "qualifie"
     Order ||..|{ SellerOrder : "se divise en"
-    User ||..o{ SellerOrder : "vend (SellerUserId)"
+    User ||..o{ SellerOrder : "vend"
     Participation ||..o{ SellerOrder : "lieu de récupération"
     SellerOrderStatus ||..o{ SellerOrder : "qualifie"
     SellerOrder ||..|{ OrderItem : "contient"
@@ -56,7 +56,7 @@ erDiagram
     PaymentStatus ||..o{ Payment : "qualifie"
     Payment ||..o{ Refund : "est remboursé par"
     SellerOrder |o..o{ Refund : "est remboursée par"
-    User ||..o{ Refund : "demande (RequestedBy)"
+    User ||..o{ Refund : "demande"
 ```
 
 ### Utilisateurs, rôles et permissions
@@ -67,7 +67,7 @@ Un utilisateur reçoit des rôles, éventuellement limités à une région, et c
 erDiagram
     User ||..o{ PasswordReset : "demande"
     User ||..o{ UserRole : "reçoit"
-    User ||..o{ UserRole : "attribue (AssignedBy)"
+    User ||..o{ UserRole : "attribue"
     Role ||..o{ UserRole : "est attribué via"
     Region |o..o{ UserRole : "limite la portée de"
     Role ||--o{ RolePermission : "accorde"
@@ -114,10 +114,10 @@ erDiagram
     User ||..o| Cart : "possède"
     Cart ||--o{ CartItem : "contient"
     Item ||--o{ CartItem : "est ajouté à"
-    User |o..o{ Order : "achète (BuyerUserId)"
+    User |o..o{ Order : "achète"
     OrderStatus ||..o{ Order : "qualifie"
     Order ||..|{ SellerOrder : "se divise en"
-    User ||..o{ SellerOrder : "vend (SellerUserId)"
+    User ||..o{ SellerOrder : "vend"
     Participation ||..o{ SellerOrder : "lieu de récupération"
     SellerOrderStatus ||..o{ SellerOrder : "qualifie"
     SellerOrder ||..|{ OrderItem : "contient"
@@ -136,7 +136,7 @@ erDiagram
     PaymentStatus ||..o{ Payment : "qualifie"
     Payment ||..o{ Refund : "est remboursé par"
     SellerOrder |o..o{ Refund : "est remboursée par"
-    User ||..o{ Refund : "demande (RequestedBy)"
+    User ||..o{ Refund : "demande"
 ```
 
 `StripeEvent` n'a aucune relation : c'est un journal autonome des webhooks Stripe.
@@ -203,16 +203,16 @@ Table d'association entre les rôles et les permissions (relation plusieurs-à-p
 
 ### UserRole
 
-Attribution d'un rôle à un utilisateur, optionnellement limitée à une région. Conserve l'utilisateur ayant fait l'attribution (`AssignedBy`) et la date, à des fins de traçabilité.
+Attribution d'un rôle à un utilisateur, optionnellement limitée à une région. Conserve l'utilisateur ayant fait l'attribution (`AssignedByUserId`) et la date, à des fins de traçabilité.
 
-|     | Champ          | Type        | Référence   |
-| --- | -------------- | ----------- | ----------- |
-| PK  | `Id`           | BIGINT      |             |
-| FK  | `UserId`       | BIGINT      | `User.Id`   |
-| FK  | `RoleId`       | BIGINT      | `Role.Id`   |
-| FK  | `RegionId`     | BIGINT      | `Region.Id` |
-| FK  | `AssignedBy`   | BIGINT      | `User.Id`   |
-|     | `DateAssigned` | TIMESTAMPTZ |             |
+|     | Champ              | Type        | Référence   |
+| --- | ------------------ | ----------- | ----------- |
+| PK  | `Id`               | BIGINT      |             |
+| FK  | `UserId`           | BIGINT      | `User.Id`   |
+| FK  | `RoleId`           | BIGINT      | `Role.Id`   |
+| FK  | `RegionId`         | BIGINT      | `Region.Id` |
+| FK  | `AssignedByUserId` | BIGINT      | `User.Id`   |
+|     | `DateAssigned`     | TIMESTAMPTZ |             |
 
 ### Region
 
@@ -490,7 +490,7 @@ Table de référence des statuts possibles d'un paiement (ex. en attente, réuss
 
 ### Refund
 
-Remboursements liés à un paiement, par exemple lors de l'annulation d'une vente de garage ou d'un item non récupéré. `SellerOrderId` permet de rembourser uniquement la partie d'un vendeur; si l'argent lui a déjà été versé, `StripeTransferReversalId` référence la reprise du virement. `RequestedBy` conserve l'utilisateur ayant demandé le remboursement, à des fins de traçabilité.
+Remboursements liés à un paiement, par exemple lors de l'annulation d'une vente de garage ou d'un item non récupéré. `SellerOrderId` permet de rembourser uniquement la partie d'un vendeur; si l'argent lui a déjà été versé, `StripeTransferReversalId` référence la reprise du virement. `RequestedByUserId` conserve l'utilisateur ayant demandé le remboursement, à des fins de traçabilité.
 
 |     | Champ                      | Type                 | Référence        |
 | --- | -------------------------- | -------------------- | ---------------- |
@@ -501,7 +501,7 @@ Remboursements liés à un paiement, par exemple lors de l'annulation d'une vent
 |     | `Reason`                   | VARCHAR(255)         |                  |
 |     | `StripeRefundId`           | VARCHAR(255), UNIQUE |                  |
 |     | `StripeTransferReversalId` | VARCHAR(255), UNIQUE |                  |
-| FK  | `RequestedBy`              | BIGINT               | `User.Id`        |
+| FK  | `RequestedByUserId`        | BIGINT               | `User.Id`        |
 |     | `DateCreation`             | TIMESTAMPTZ          |                  |
 
 ### StripeEvent
