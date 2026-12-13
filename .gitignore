@@ -14,3 +14,6 @@ htmlcov/
 
 # Artefacts de build (uv build --out-dir dist)
 dist/
+
+# Documentation locale (non versionnée)
+docs/
