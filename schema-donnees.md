@@ -1,8 +1,13 @@
 ## Diagrammes entité-relation
 
-Le schéma est d'abord présenté dans un diagramme complet, puis découpé en cinq diagrammes thématiques plus faciles à lire. Les tables centrales (`User`, `Item`, `Participation`, `Order`, `SellerOrder`) apparaissent dans plusieurs diagrammes : ce sont les points de jonction entre les thèmes.
+Le schéma est d'abord présenté dans un diagramme complet, puis découpé en six diagrammes thématiques plus faciles à lire. Les tables centrales (`User`, `GarageSale`, `Item`, `Participation`, `Order`, `SellerOrder`) apparaissent dans plusieurs diagrammes : ce sont les points de jonction entre les thèmes.
 
-Lecture d'un lien : `A ||--o{ B` signifie qu'un `A` est lié à zéro ou plusieurs `B`, et que chaque `B` est lié à exactement un `A`. Symboles : `||` exactement un, `|o` zéro ou un, `o{` zéro ou plusieurs, `|{` un ou plusieurs. Un trait plein (`--`) indique une relation identifiante (la clé étrangère fait partie de la clé primaire); un pointillé (`..`), une relation non identifiante. L'étiquette de chaque lien décrit la relation. Les clés étrangères, qui suivent toutes la convention `[Rôle]<TableCible>Id` (ex. `ItemId`, `BuyerUserId`, `AssignedByUserId`), figurent dans la colonne « Référence » des tableaux.
+Lecture d'un lien : `A ||--o{ B` signifie qu'un `A` est lié à zéro ou plusieurs `B`, et que chaque `B` est lié à exactement un `A`. Symboles : `||` exactement un, `|o` zéro ou un, `o{` zéro ou plusieurs, `|{` un ou plusieurs. Un trait plein (`--`) indique une relation identifiante (la clé étrangère fait partie de la clé primaire); un pointillé (`..`), une relation non identifiante. L'étiquette de chaque lien décrit la relation.
+
+Chaque table affiche ses champs avec leur type. `PK` marque la clé primaire, `FK` une clé étrangère et `UK` un champ unique; le commentaire d'une clé étrangère indique la clé primaire qu'elle référence (ex. `→ User.Id`) et précise si elle peut être nulle. Les clés étrangères suivent toutes la convention `[Rôle]<TableCible>Id` (ex. `ItemId`, `BuyerUserId`, `AssignedByUserId`). Pour alléger les diagrammes :
+
+- la vue d'ensemble n'affiche que les clés (`PK` et `FK`) de chaque table;
+- chaque diagramme thématique affiche tous les champs des tables du thème, mais seulement la clé primaire des tables provenant d'un autre thème (ex. `User` dans le diagramme des items).
 
 ### Vue d'ensemble
 
@@ -24,6 +29,13 @@ erDiagram
     User ||..o{ Participation : "s'inscrit"
     GarageSale ||..o{ Participation : "reçoit"
     ParticipationStatus ||..o{ Participation : "qualifie"
+
+    %% Marchands
+    User ||..o{ Merchant : "gère"
+    MerchantType ||..o{ Merchant : "classe"
+    Merchant ||..o{ MerchantParticipation : "s'inscrit"
+    GarageSale ||..o{ MerchantParticipation : "affiche"
+    MerchantParticipationStatus ||..o{ MerchantParticipation : "qualifie"
 
     %% Items
     User ||..o{ Item : "met en vente"
@@ -52,11 +64,189 @@ erDiagram
     %% Paiements et remboursements
     User ||..o{ Payment : "effectue"
     Participation |o..o{ Payment : "frais payés par"
+    MerchantParticipation |o..o{ Payment : "frais payés par"
     Order |o..o{ Payment : "payée par"
     PaymentStatus ||..o{ Payment : "qualifie"
     Payment ||..o{ Refund : "est remboursé par"
     SellerOrder |o..o{ Refund : "est remboursée par"
     User ||..o{ Refund : "demande"
+
+    User {
+        BIGINT Id PK
+    }
+
+    PasswordReset {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+    }
+
+    Permission {
+        BIGINT Id PK
+    }
+
+    Role {
+        BIGINT Id PK
+    }
+
+    RolePermission {
+        BIGINT RoleId PK, FK "→ Role.Id"
+        BIGINT PermissionId PK, FK "→ Permission.Id"
+    }
+
+    UserRole {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        BIGINT RoleId FK "→ Role.Id"
+        BIGINT RegionId FK "→ Region.Id"
+        BIGINT AssignedByUserId FK "→ User.Id"
+    }
+
+    Region {
+        BIGINT Id PK
+    }
+
+    RegionPostalCodePrefix {
+        BIGINT RegionId PK, FK "→ Region.Id"
+        CHAR(3) Prefix PK
+    }
+
+    GarageSale {
+        BIGINT Id PK
+        BIGINT RegionId FK "→ Region.Id"
+        BIGINT GarageSaleStatusId FK "→ GarageSaleStatus.Id"
+    }
+
+    GarageSaleStatus {
+        BIGINT Id PK
+    }
+
+    Participation {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        BIGINT GarageSaleId FK "→ GarageSale.Id"
+        BIGINT ParticipationStatusId FK "→ ParticipationStatus.Id"
+    }
+
+    ParticipationStatus {
+        BIGINT Id PK
+    }
+
+    Merchant {
+        BIGINT Id PK
+        BIGINT OwnerUserId FK "→ User.Id"
+        BIGINT MerchantTypeId FK "→ MerchantType.Id"
+    }
+
+    MerchantType {
+        BIGINT Id PK
+    }
+
+    MerchantParticipation {
+        BIGINT Id PK
+        BIGINT MerchantId FK "→ Merchant.Id"
+        BIGINT GarageSaleId FK "→ GarageSale.Id"
+        BIGINT MerchantParticipationStatusId FK "→ MerchantParticipationStatus.Id"
+    }
+
+    MerchantParticipationStatus {
+        BIGINT Id PK
+    }
+
+    Category {
+        BIGINT Id PK
+    }
+
+    Item {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        BIGINT CategoryId FK "→ Category.Id"
+        BIGINT ItemStatusId FK "→ ItemStatus.Id"
+    }
+
+    ItemParticipation {
+        BIGINT ItemId PK, FK "→ Item.Id"
+        BIGINT ParticipationId PK, FK "→ Participation.Id"
+    }
+
+    ItemStatus {
+        BIGINT Id PK
+    }
+
+    ItemPhoto {
+        BIGINT Id PK
+        BIGINT ItemId FK "→ Item.Id"
+    }
+
+    Keyword {
+        BIGINT Id PK
+    }
+
+    ItemKeyword {
+        BIGINT ItemId PK, FK "→ Item.Id"
+        BIGINT KeywordId PK, FK "→ Keyword.Id"
+    }
+
+    SellerAccount {
+        BIGINT UserId PK, FK "→ User.Id"
+    }
+
+    Cart {
+        BIGINT Id PK
+        BIGINT UserId FK, UK "→ User.Id"
+    }
+
+    CartItem {
+        BIGINT CartId PK, FK "→ Cart.Id"
+        BIGINT ItemId PK, FK "→ Item.Id"
+    }
+
+    Order {
+        BIGINT Id PK
+        BIGINT BuyerUserId FK "nullable, → User.Id"
+        BIGINT OrderStatusId FK "→ OrderStatus.Id"
+    }
+
+    OrderStatus {
+        BIGINT Id PK
+    }
+
+    SellerOrder {
+        BIGINT Id PK
+        BIGINT OrderId FK "→ Order.Id"
+        BIGINT SellerUserId FK "→ User.Id"
+        BIGINT PickupParticipationId FK "→ Participation.Id"
+        BIGINT SellerOrderStatusId FK "→ SellerOrderStatus.Id"
+    }
+
+    SellerOrderStatus {
+        BIGINT Id PK
+    }
+
+    OrderItem {
+        BIGINT Id PK
+        BIGINT SellerOrderId FK "→ SellerOrder.Id"
+        BIGINT ItemId FK "→ Item.Id"
+    }
+
+    Payment {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        BIGINT ParticipationId FK "nullable, → Participation.Id"
+        BIGINT MerchantParticipationId FK "nullable, → MerchantParticipation.Id"
+        BIGINT OrderId FK "nullable, → Order.Id"
+        BIGINT PaymentStatusId FK "→ PaymentStatus.Id"
+    }
+
+    PaymentStatus {
+        BIGINT Id PK
+    }
+
+    Refund {
+        BIGINT Id PK
+        BIGINT PaymentId FK "→ Payment.Id"
+        BIGINT SellerOrderId FK "nullable, → SellerOrder.Id"
+        BIGINT RequestedByUserId FK "→ User.Id"
+    }
 ```
 
 ### Utilisateurs, rôles et permissions
@@ -72,6 +262,57 @@ erDiagram
     Region |o..o{ UserRole : "limite la portée de"
     Role ||--o{ RolePermission : "accorde"
     Permission ||--o{ RolePermission : "est accordée via"
+
+    User {
+        BIGINT Id PK
+        VARCHAR(96) FirstName
+        VARCHAR(96) LastName
+        VARCHAR(160) Email
+        VARCHAR(255) Password
+        TIMESTAMPTZ PasswordChangedOn
+        VARCHAR(255) StripeCustomerId UK
+        TIMESTAMPTZ DateCreation
+    }
+
+    PasswordReset {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        CHAR(30) Token
+        TIMESTAMPTZ CreatedAt
+        TIMESTAMPTZ UsedAt
+        TIMESTAMPTZ ExpiresAt
+    }
+
+    Permission {
+        BIGINT Id PK
+        VARCHAR(64) Code
+        VARCHAR(64) Title
+    }
+
+    Role {
+        BIGINT Id PK
+        VARCHAR(64) Code
+        VARCHAR(64) Title
+        VARCHAR(255) Description
+    }
+
+    RolePermission {
+        BIGINT RoleId PK, FK "→ Role.Id"
+        BIGINT PermissionId PK, FK "→ Permission.Id"
+    }
+
+    UserRole {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        BIGINT RoleId FK "→ Role.Id"
+        BIGINT RegionId FK "→ Region.Id"
+        BIGINT AssignedByUserId FK "→ User.Id"
+        TIMESTAMPTZ DateAssigned
+    }
+
+    Region {
+        BIGINT Id PK
+    }
 ```
 
 ### Régions et ventes de garage
@@ -86,6 +327,116 @@ erDiagram
     User ||..o{ Participation : "s'inscrit"
     GarageSale ||..o{ Participation : "reçoit"
     ParticipationStatus ||..o{ Participation : "qualifie"
+
+    User {
+        BIGINT Id PK
+    }
+
+    Region {
+        BIGINT Id PK
+        VARCHAR(96) Name
+    }
+
+    RegionPostalCodePrefix {
+        BIGINT RegionId PK, FK "→ Region.Id"
+        CHAR(3) Prefix PK
+    }
+
+    GarageSale {
+        BIGINT Id PK
+        BIGINT RegionId FK "→ Region.Id"
+        VARCHAR(96) Title
+        BIGINT GarageSaleStatusId FK "→ GarageSaleStatus.Id"
+        INTEGER RegistrationFee
+        INTEGER MerchantRegistrationFee
+        TIMESTAMPTZ DateStart
+        TIMESTAMPTZ DateEnd
+    }
+
+    GarageSaleStatus {
+        BIGINT Id PK
+        VARCHAR(56) Name
+    }
+
+    Participation {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        BIGINT GarageSaleId FK "→ GarageSale.Id"
+        VARCHAR(96) Address
+        char(6) PostalCode
+        TIME HourOpening
+        TIME HourClosing
+        TEXT Description
+        BIGINT ParticipationStatusId FK "→ ParticipationStatus.Id"
+        INTEGER FeeSubtotal
+        INTEGER FeeGST
+        INTEGER FeeQST
+        INTEGER FeeTotal
+    }
+
+    ParticipationStatus {
+        BIGINT Id PK
+        VARCHAR(56) Name
+    }
+```
+
+### Marchands
+
+Un marchand (restaurant, café, etc.) est géré par un utilisateur et s'inscrit à des ventes de garage pour afficher son commerce et sa bannière sur la carte de l'événement.
+
+```mermaid
+erDiagram
+    User ||..o{ Merchant : "gère"
+    MerchantType ||..o{ Merchant : "classe"
+    Merchant ||..o{ MerchantParticipation : "s'inscrit"
+    GarageSale ||..o{ MerchantParticipation : "affiche"
+    MerchantParticipationStatus ||..o{ MerchantParticipation : "qualifie"
+
+    User {
+        BIGINT Id PK
+    }
+
+    GarageSale {
+        BIGINT Id PK
+    }
+
+    Merchant {
+        BIGINT Id PK
+        BIGINT OwnerUserId FK "→ User.Id"
+        BIGINT MerchantTypeId FK "→ MerchantType.Id"
+        VARCHAR(96) Name
+        TEXT Description
+        VARCHAR(96) Address
+        CHAR(6) PostalCode
+        VARCHAR(20) Phone
+        VARCHAR(255) Website
+        VARCHAR(500) LogoUrl
+        TIMESTAMPTZ DateCreation
+    }
+
+    MerchantType {
+        BIGINT Id PK
+        VARCHAR(56) Name
+    }
+
+    MerchantParticipation {
+        BIGINT Id PK
+        BIGINT MerchantId FK "→ Merchant.Id"
+        BIGINT GarageSaleId FK "→ GarageSale.Id"
+        VARCHAR(500) BannerUrl
+        VARCHAR(255) Message
+        BIGINT MerchantParticipationStatusId FK "→ MerchantParticipationStatus.Id"
+        INTEGER FeeSubtotal
+        INTEGER FeeGST
+        INTEGER FeeQST
+        INTEGER FeeTotal
+        TIMESTAMPTZ DateCreation
+    }
+
+    MerchantParticipationStatus {
+        BIGINT Id PK
+        VARCHAR(56) Name
+    }
 ```
 
 ### Items
@@ -102,6 +453,60 @@ erDiagram
     Item ||..o{ ItemPhoto : "est illustré par"
     Item ||--o{ ItemKeyword : "est étiqueté par"
     Keyword ||--o{ ItemKeyword : "étiquette"
+
+    User {
+        BIGINT Id PK
+    }
+
+    Participation {
+        BIGINT Id PK
+    }
+
+    Category {
+        BIGINT Id PK
+        VARCHAR(96) Name
+    }
+
+    Item {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        BIGINT CategoryId FK "→ Category.Id"
+        VARCHAR(150) Title
+        TEXT Description
+        INTEGER Price
+        VARCHAR(20) Condition
+        BIGINT ItemStatusId FK "→ ItemStatus.Id"
+        VARCHAR(20) SaleMode
+        TIMESTAMPTZ DateCreation
+    }
+
+    ItemParticipation {
+        BIGINT ItemId PK, FK "→ Item.Id"
+        BIGINT ParticipationId PK, FK "→ Participation.Id"
+        TIMESTAMPTZ DateAdded
+    }
+
+    ItemStatus {
+        BIGINT Id PK
+        VARCHAR(56) Name
+    }
+
+    ItemPhoto {
+        BIGINT Id PK
+        BIGINT ItemId FK "→ Item.Id"
+        VARCHAR(500) Url
+        SMALLINT SortOrder
+    }
+
+    Keyword {
+        BIGINT Id PK
+        VARCHAR(50) Label
+    }
+
+    ItemKeyword {
+        BIGINT ItemId PK, FK "→ Item.Id"
+        BIGINT KeywordId PK, FK "→ Keyword.Id"
+    }
 ```
 
 ### Panier et commandes
@@ -122,21 +527,161 @@ erDiagram
     SellerOrderStatus ||..o{ SellerOrder : "qualifie"
     SellerOrder ||..|{ OrderItem : "contient"
     Item ||..o{ OrderItem : "est vendu comme"
+
+    User {
+        BIGINT Id PK
+    }
+
+    Participation {
+        BIGINT Id PK
+    }
+
+    Item {
+        BIGINT Id PK
+    }
+
+    SellerAccount {
+        BIGINT UserId PK, FK "→ User.Id"
+        VARCHAR(255) StripeAccountId UK
+        BOOLEAN ChargesEnabled
+        BOOLEAN PayoutsEnabled
+        TIMESTAMPTZ DateCreation
+    }
+
+    Cart {
+        BIGINT Id PK
+        BIGINT UserId FK, UK "→ User.Id"
+        TIMESTAMPTZ DateCreation
+        TIMESTAMPTZ DateUpdated
+    }
+
+    CartItem {
+        BIGINT CartId PK, FK "→ Cart.Id"
+        BIGINT ItemId PK, FK "→ Item.Id"
+        TIMESTAMPTZ DateAdded
+    }
+
+    Order {
+        BIGINT Id PK
+        BIGINT BuyerUserId FK "nullable, → User.Id"
+        BIGINT OrderStatusId FK "→ OrderStatus.Id"
+        VARCHAR(20) Channel
+        INTEGER Subtotal
+        INTEGER ServiceFee
+        INTEGER GST
+        INTEGER QST
+        INTEGER Total
+        CHAR(3) Currency
+        TIMESTAMPTZ DateCreation
+        TIMESTAMPTZ DatePaid
+    }
+
+    OrderStatus {
+        BIGINT Id PK
+        VARCHAR(56) Name
+    }
+
+    SellerOrder {
+        BIGINT Id PK
+        BIGINT OrderId FK "→ Order.Id"
+        BIGINT SellerUserId FK "→ User.Id"
+        BIGINT PickupParticipationId FK "→ Participation.Id"
+        BIGINT SellerOrderStatusId FK "→ SellerOrderStatus.Id"
+        INTEGER Subtotal
+        INTEGER ApplicationFee
+        INTEGER PayoutAmount
+        VARCHAR(255) StripeTransferId UK
+        TIMESTAMPTZ DatePickedUp
+    }
+
+    SellerOrderStatus {
+        BIGINT Id PK
+        VARCHAR(56) Name
+    }
+
+    OrderItem {
+        BIGINT Id PK
+        BIGINT SellerOrderId FK "→ SellerOrder.Id"
+        BIGINT ItemId FK "→ Item.Id"
+        VARCHAR(150) Title
+        INTEGER UnitPrice
+    }
 ```
 
 ### Paiements et remboursements
 
-Un paiement règle soit les frais d'inscription d'une participation, soit une commande en ligne; il peut être remboursé en tout ou pour la partie d'un seul vendeur.
+Un paiement règle soit les frais d'inscription d'une participation (vendeur ou marchand), soit une commande en ligne; il peut être remboursé en tout ou pour la partie d'un seul vendeur.
 
 ```mermaid
 erDiagram
     User ||..o{ Payment : "effectue"
     Participation |o..o{ Payment : "frais payés par"
+    MerchantParticipation |o..o{ Payment : "frais payés par"
     Order |o..o{ Payment : "payée par"
     PaymentStatus ||..o{ Payment : "qualifie"
     Payment ||..o{ Refund : "est remboursé par"
     SellerOrder |o..o{ Refund : "est remboursée par"
     User ||..o{ Refund : "demande"
+
+    User {
+        BIGINT Id PK
+    }
+
+    Participation {
+        BIGINT Id PK
+    }
+
+    MerchantParticipation {
+        BIGINT Id PK
+    }
+
+    Order {
+        BIGINT Id PK
+    }
+
+    SellerOrder {
+        BIGINT Id PK
+    }
+
+    Payment {
+        BIGINT Id PK
+        BIGINT UserId FK "→ User.Id"
+        BIGINT ParticipationId FK "nullable, → Participation.Id"
+        BIGINT MerchantParticipationId FK "nullable, → MerchantParticipation.Id"
+        BIGINT OrderId FK "nullable, → Order.Id"
+        BIGINT PaymentStatusId FK "→ PaymentStatus.Id"
+        INTEGER Amount
+        CHAR(3) Currency
+        VARCHAR(255) StripeCheckoutSessionId UK
+        VARCHAR(255) StripePaymentIntentId UK
+        TIMESTAMPTZ DateCreation
+        TIMESTAMPTZ DatePaid
+    }
+
+    PaymentStatus {
+        BIGINT Id PK
+        VARCHAR(56) Name
+    }
+
+    Refund {
+        BIGINT Id PK
+        BIGINT PaymentId FK "→ Payment.Id"
+        BIGINT SellerOrderId FK "nullable, → SellerOrder.Id"
+        INTEGER Amount
+        VARCHAR(255) Reason
+        VARCHAR(255) StripeRefundId UK
+        VARCHAR(255) StripeTransferReversalId UK
+        BIGINT RequestedByUserId FK "→ User.Id"
+        TIMESTAMPTZ DateCreation
+    }
+
+    StripeEvent {
+        VARCHAR(255) Id PK
+        VARCHAR(100) Type
+        JSONB Payload
+        TIMESTAMPTZ DateReceived
+        TIMESTAMPTZ DateProcessed
+    }
 ```
 
 `StripeEvent` n'a aucune relation : c'est un journal autonome des webhooks Stripe.
@@ -179,11 +724,11 @@ Liste des actions élémentaires autorisables dans l'application (ex. créer une
 | --- | ------- | ----------- | --------- |
 | PK  | `Id`    | BIGINT      |           |
 |     | `Code`  | VARCHAR(64) |           |
-|     | `Title` | TEXT        |           |
+|     | `Title` | VARCHAR(64) |           |
 
 ### Role
 
-Rôles attribuables aux utilisateurs (ex. administrateur, responsable régional, participant). Un rôle regroupe un ensemble de permissions.
+Rôles attribuables aux utilisateurs (ex. administrateur, responsable régional, participant, marchand). Un rôle regroupe un ensemble de permissions.
 
 |     | Champ         | Type         | Référence |
 | --- | ------------- | ------------ | --------- |
@@ -234,17 +779,18 @@ Préfixes de code postal (3 premiers caractères, RTA) couverts par chaque régi
 
 ### GarageSale
 
-Événements de vente de garage organisés dans une région, sur une période donnée. Le statut indique l'état de l'événement (ex. brouillon, ouvert aux inscriptions, en cours, terminé). `RegistrationFee` est le montant (en cents, avant taxes) que doit payer un vendeur pour s'y inscrire.
+Événements de vente de garage organisés dans une région, sur une période donnée. Le statut indique l'état de l'événement (ex. brouillon, ouvert aux inscriptions, en cours, terminé). `RegistrationFee` est le montant (avant taxes) que doit payer un vendeur pour s'y inscrire, et `MerchantRegistrationFee` celui que doit payer un marchand pour afficher son commerce sur la carte de l'événement.
 
-|     | Champ                | Type        | Référence             |
-| --- | -------------------- | ----------- | --------------------- |
-| PK  | `Id`                 | BIGINT      |                       |
-| FK  | `RegionId`           | BIGINT      | `Region.Id`           |
-|     | `Title`              | VARCHAR(96) |                       |
-| FK  | `GarageSaleStatusId` | BIGINT      | `GarageSaleStatus.Id` |
-|     | `RegistrationFee`    | INTEGER     |                       |
-|     | `DateStart`          | TIMESTAMPTZ |                       |
-|     | `DateEnd`            | TIMESTAMPTZ |                       |
+|     | Champ                     | Type        | Référence             |
+| --- | ------------------------- | ----------- | --------------------- |
+| PK  | `Id`                      | BIGINT      |                       |
+| FK  | `RegionId`                | BIGINT      | `Region.Id`           |
+|     | `Title`                   | VARCHAR(96) |                       |
+| FK  | `GarageSaleStatusId`      | BIGINT      | `GarageSaleStatus.Id` |
+|     | `RegistrationFee`         | INTEGER     |                       |
+|     | `MerchantRegistrationFee` | INTEGER     |                       |
+|     | `DateStart`               | TIMESTAMPTZ |                       |
+|     | `DateEnd`                 | TIMESTAMPTZ |                       |
 
 ### GarageSaleStatus
 
@@ -257,7 +803,7 @@ Table de référence des statuts possibles d'un événement de vente de garage (
 
 ### Participation
 
-Inscription d'un utilisateur à une vente de garage. Précise l'adresse où il tiendra sa vente, ses heures d'ouverture, une description et le statut de l'inscription (ex. en attente de paiement, approuvée, refusée). Les frais d'inscription sont calculés et figés au moment de l'inscription (montants en cents) afin de rester exacts même si `GarageSale.RegistrationFee` ou les taux de taxes changent par la suite. Le paiement lui-même est enregistré dans `Payment`.
+Inscription d'un utilisateur à une vente de garage. Précise l'adresse où il tiendra sa vente, ses heures d'ouverture, une description et le statut de l'inscription (ex. en attente de paiement, approuvée, refusée). Les frais d'inscription sont calculés et figés au moment de l'inscription afin de rester exacts même si `GarageSale.RegistrationFee` ou les taux de taxes changent par la suite. Le paiement lui-même est enregistré dans `Payment`.
 
 |     | Champ                   | Type        | Référence                |
 | --- | ----------------------- | ----------- | ------------------------ |
@@ -284,6 +830,60 @@ Table de référence des statuts possibles d'une inscription à une vente de gar
 | PK  | `Id`   | BIGINT      |           |
 |     | `Name` | VARCHAR(56) |           |
 
+### Merchant
+
+Commerces locaux (restaurants, cafés, etc.) qui souhaitent être visibles sur la carte des ventes de garage. Un marchand est géré par un utilisateur (`OwnerUserId`), qui doit détenir le rôle « marchand ». L'adresse et le code postal servent à placer le commerce sur la carte; la région du marchand se déduit de son code postal à l'aide de `RegionPostalCodePrefix`. `LogoUrl` référence le logo du commerce, stocké à l'externe.
+
+|     | Champ            | Type         | Référence         |
+| --- | ---------------- | ------------ | ----------------- |
+| PK  | `Id`             | BIGINT       |                   |
+| FK  | `OwnerUserId`    | BIGINT       | `User.Id`         |
+| FK  | `MerchantTypeId` | BIGINT       | `MerchantType.Id` |
+|     | `Name`           | VARCHAR(96)  |                   |
+|     | `Description`    | TEXT         |                   |
+|     | `Address`        | VARCHAR(96)  |                   |
+|     | `PostalCode`     | CHAR(6)      |                   |
+|     | `Phone`          | VARCHAR(20)  |                   |
+|     | `Website`        | VARCHAR(255) |                   |
+|     | `LogoUrl`        | VARCHAR(500) |                   |
+|     | `DateCreation`   | TIMESTAMPTZ  |                   |
+
+### MerchantType
+
+Table de référence des types de commerces (ex. restaurant, café, boulangerie, crèmerie). Sert à afficher une icône appropriée sur la carte et à filtrer les marchands. Chaque `Merchant` y est rattaché par `MerchantTypeId`.
+
+|     | Champ  | Type        | Référence |
+| --- | ------ | ----------- | --------- |
+| PK  | `Id`   | BIGINT      |           |
+|     | `Name` | VARCHAR(56) |           |
+
+### MerchantParticipation
+
+Inscription d'un marchand à une vente de garage. Une fois approuvée, le commerce et sa bannière (`BannerUrl`) sont affichés sur la carte de l'événement, accompagnés d'un court message (`Message`). Les frais sont calculés à partir de `GarageSale.MerchantRegistrationFee` et figés au moment de l'inscription, comme pour `Participation`. Le paiement lui-même est enregistré dans `Payment`.
+
+|     | Champ                           | Type         | Référence                        |
+| --- | ------------------------------- | ------------ | -------------------------------- |
+| PK  | `Id`                            | BIGINT       |                                  |
+| FK  | `MerchantId`                    | BIGINT       | `Merchant.Id`                    |
+| FK  | `GarageSaleId`                  | BIGINT       | `GarageSale.Id`                  |
+|     | `BannerUrl`                     | VARCHAR(500) |                                  |
+|     | `Message`                       | VARCHAR(255) |                                  |
+| FK  | `MerchantParticipationStatusId` | BIGINT       | `MerchantParticipationStatus.Id` |
+|     | `FeeSubtotal`                   | INTEGER      |                                  |
+|     | `FeeGST`                        | INTEGER      |                                  |
+|     | `FeeQST`                        | INTEGER      |                                  |
+|     | `FeeTotal`                      | INTEGER      |                                  |
+|     | `DateCreation`                  | TIMESTAMPTZ  |                                  |
+
+### MerchantParticipationStatus
+
+Table de référence des statuts possibles de l'inscription d'un marchand (ex. en attente de paiement, approuvée, refusée, annulée). L'inscription passe à « approuvée » lorsque le webhook Stripe confirme le paiement des frais. Chaque `MerchantParticipation` y est rattachée par `MerchantParticipationStatusId`.
+
+|     | Champ  | Type        | Référence |
+| --- | ------ | ----------- | --------- |
+| PK  | `Id`   | BIGINT      |           |
+|     | `Name` | VARCHAR(56) |           |
+
 ### Category
 
 Catégories servant à classer les items mis en vente (ex. meubles, vêtements, électronique).
@@ -295,7 +895,7 @@ Catégories servant à classer les items mis en vente (ex. meubles, vêtements, 
 
 ### Item
 
-Objets mis en vente par un utilisateur. Contient la description, le prix demandé (en cents), l'état de l'objet, son statut et son mode de vente. `SaleMode` indique si l'objet peut être acheté en ligne ou seulement sur place; seuls les items offerts en ligne peuvent être ajoutés à un panier. La vente elle-même (prix final, acheteur, date) est enregistrée dans `OrderItem` et `SellerOrder`, que l'achat soit fait en ligne ou sur place. Un item vendu ne doit être ni supprimé ni modifié, afin de préserver l'historique.
+Objets mis en vente par un utilisateur. Contient la description, le prix, l'état de l'objet, son statut et son mode de vente. `SaleMode` indique si l'objet peut être acheté en ligne ou seulement sur place; seuls les items offerts en ligne peuvent être ajoutés à un panier. La vente elle-même (prix final, acheteur, date) est enregistrée dans `OrderItem` et `SellerOrder`, que l'achat soit fait en ligne ou sur place. Un item vendu ne doit être ni supprimé ni modifié, afin de préserver l'historique.
 
 |     | Champ          | Type         | Référence       |
 | --- | -------------- | ------------ | --------------- |
@@ -393,7 +993,7 @@ Table d'association entre un panier et les items qu'il contient (relation plusie
 
 ### Order
 
-Commande d'un acheteur, pouvant regrouper des items de plusieurs vendeurs. Conserve les montants calculés au moment du passage à la caisse (en cents), afin que la commande reste exacte même si les prix des items changent par la suite. La TPS et la TVQ s'appliquent uniquement aux frais de service de la plateforme (`ServiceFee`), les objets usagés vendus par des particuliers n'étant généralement pas taxables. `Channel` distingue les achats en ligne (`online`) des ventes enregistrées sur place (`in_person`); une vente sur place n'a pas de `Payment` et peut ne pas avoir d'acheteur connu (`BuyerUserId` nul).
+Commande d'un acheteur, pouvant regrouper des items de plusieurs vendeurs. Conserve les montants calculés au moment du passage à la caisse, afin que la commande reste exacte même si les prix des items changent par la suite. La TPS et la TVQ s'appliquent uniquement aux frais de service de la plateforme (`ServiceFee`), les objets usagés vendus par des particuliers n'étant généralement pas taxables. `Channel` distingue les achats en ligne (`online`) des ventes enregistrées sur place (`in_person`); une vente sur place n'a pas de `Payment` et peut ne pas avoir d'acheteur connu (`BuyerUserId` nul).
 
 Contrainte : `Total = Subtotal + ServiceFee + GST + QST`.
 
@@ -463,21 +1063,22 @@ Item vendu dans le cadre d'une commande. Le titre et le prix sont copiés au mom
 
 ### Payment
 
-Paiement effectué par l'entremise de Stripe Checkout. Sert à la fois aux frais d'inscription d'un vendeur (`ParticipationId`) et aux commandes en ligne (`OrderId`); exactement un des deux doit être renseigné (contrainte `CHECK`). Aucune donnée de carte n'est conservée, seulement les identifiants Stripe. Le statut est mis à jour uniquement par les webhooks Stripe. Un index unique partiel empêche qu'une même participation ou commande ait plus d'un paiement réussi.
+Paiement effectué par l'entremise de Stripe Checkout. Sert à la fois aux frais d'inscription d'un vendeur (`ParticipationId`), aux frais d'inscription d'un marchand (`MerchantParticipationId`) et aux commandes en ligne (`OrderId`); exactement un des trois doit être renseigné (contrainte `CHECK`). Aucune donnée de carte n'est conservée, seulement les identifiants Stripe. Le statut est mis à jour uniquement par les webhooks Stripe. Un index unique partiel empêche qu'une même participation, participation de marchand ou commande ait plus d'un paiement réussi.
 
-|     | Champ                     | Type                 | Référence          |
-| --- | ------------------------- | -------------------- | ------------------ |
-| PK  | `Id`                      | BIGINT               |                    |
-| FK  | `UserId`                  | BIGINT               | `User.Id`          |
-| FK  | `ParticipationId`         | BIGINT (nullable)    | `Participation.Id` |
-| FK  | `OrderId`                 | BIGINT (nullable)    | `Order.Id`         |
-| FK  | `PaymentStatusId`         | BIGINT               | `PaymentStatus.Id` |
-|     | `Amount`                  | INTEGER              |                    |
-|     | `Currency`                | CHAR(3)              |                    |
-|     | `StripeCheckoutSessionId` | VARCHAR(255), UNIQUE |                    |
-|     | `StripePaymentIntentId`   | VARCHAR(255), UNIQUE |                    |
-|     | `DateCreation`            | TIMESTAMPTZ          |                    |
-|     | `DatePaid`                | TIMESTAMPTZ          |                    |
+|     | Champ                     | Type                 | Référence                  |
+| --- | ------------------------- | -------------------- | -------------------------- |
+| PK  | `Id`                      | BIGINT               |                            |
+| FK  | `UserId`                  | BIGINT               | `User.Id`                  |
+| FK  | `ParticipationId`         | BIGINT (nullable)    | `Participation.Id`         |
+| FK  | `MerchantParticipationId` | BIGINT (nullable)    | `MerchantParticipation.Id` |
+| FK  | `OrderId`                 | BIGINT (nullable)    | `Order.Id`                 |
+| FK  | `PaymentStatusId`         | BIGINT               | `PaymentStatus.Id`         |
+|     | `Amount`                  | INTEGER              |                            |
+|     | `Currency`                | CHAR(3)              |                            |
+|     | `StripeCheckoutSessionId` | VARCHAR(255), UNIQUE |                            |
+|     | `StripePaymentIntentId`   | VARCHAR(255), UNIQUE |                            |
+|     | `DateCreation`            | TIMESTAMPTZ          |                            |
+|     | `DatePaid`                | TIMESTAMPTZ          |                            |
 
 ### PaymentStatus
 
