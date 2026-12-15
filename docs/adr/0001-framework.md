@@ -1,62 +1,46 @@
-﻿# Les frameworks Javascript
+﻿# ADR-0001 : Utiliser React pour l'interface utilisateur
 
-## React
+**Statut :** Accepté
 
-Comme mentionné dans le premier jalon, je désirai utiliser **React** pour le projet, sans vraiment savoir pourquoi. Mais suite à la lecture du module 3, je peux confirmer mon choix :
+## Contexte
 
-### 1. Approche déclarative
+L'application de ventes de garage repose sur une **carte interactive**, qui en est le point central. L'utilisateur pourra y appliquer plusieurs filtres (région, date, catégorie d'items, etc.), et chaque filtre modifie ce qui est affiché.
 
-C'est **React** qui s'occupe des transitions entre chaque états. C'est a dire que nous nous occuppons de décrire la situation et que le navigateur s'occuppe du résultat.
+L'interface affiche aussi les mêmes éléments à plusieurs endroits : fiches de vendeurs, fiches d'items, cartes de ventes de garage.
 
----
+Contraintes :
 
-### 2. DOM virtuel
+- une seule personne développe le projet, pendant une session universitaire ;
+- le serveur est un monolithe FastAPI qui expose une API REST ;
+- l'interface doit rester facile à maintenir à mesure que les fonctionnalités s'ajoutent.
 
-Au lieu de modifier le DOM morceau par morceau, avec l'approche déclarative et une fonction, quand un état est modifié, une description est retournée sur ce à quoi l'application devrait ressembler. React compare le résultat avec l'ancien et le nouvel état et apporte exclusivement les modifications au DOM, soit le DOM virtuel.
+Le besoin est donc une interface où l'**état change souvent** et où les **éléments sont réutilisés**.
 
-Ce concept est à mon avis une bonne chose avec l'utilisation de la carte interactive qui sera le point névralgique de l'application. Puisque celle-ci aura plusieurs options de filtres et avec l'approche déclarative et le DOM virtuel : je n'aurai pas à toutes les gérer via le DOM toutes les modifications entrainées. Je devrai décrire l'état de l'interface et React s'occuppera du reste.
+## Décision
 
----
+**React est retenu** pour développer l'interface, pour les raisons suivantes.
 
-### 3. Le composant
+1. **Approche déclarative** : Le développeur décrit à quoi l'interface doit ressembler pour un état donné, et React calcule lui-même les changements à faire. Avec les nombreux filtres de la carte, plus besoin de gérer chaque modification du DOM à la main.
+2. **DOM virtuel** : Quand l'état change, React produit une nouvelle représentation de l'interface en mémoire et la compare à la précédente. Il applique ensuite seulement les différences au vrai DOM.
+3. **Composants** : Un composant est une fonction qui reçoit des propriétés et retourne une description de l'interface. Idéalement, c'est une fonction pure. Les fiches de vendeurs, les fiches d'items et les cartes deviennent des composants réutilisables, sans code dupliqué.
+4. **JSX** : Cette syntaxe proche du HTML rend la structure des composants facile à lire. React regroupe l'affichage et la logique d'un même élément dans un composant : il sépare le code par **responsabilité** plutôt que par technologie (HTML, CSS, JS).
 
-Les composants sont des éléments commun en programmation, oui.
+## Conséquences
 
-Mais avec **React** plutôt que les composants soient des "objets avec de l'héritage et des méthodes" : ils sont des fonctions pures. De ce fait, les modèles mentaux utilisés habituellement avec des objets doivent être repensés. Effectivement, cela a un prix, mais les bénéfices sont présents : composants plus faciles à construire, à tester et à comprendre.
+### Positives
 
-J'ai hâte d'utiliser les fonctions pures, de revoir mes modèles et ainsi de remettre en question mes connaissances acquises.
-De plus, avec le projet des ventes de garages, les composants seront grandement utilisés, qu'on parle des fiches de présentation des vendeurs, des items, des cartes etc. Ainsi, peu importe le contexte, je n'aurai pas besoin de dupliquer le code.
+- La logique des filtres de la carte se limite à décrire l'état de l'interface.
+- Les composants réutilisables évitent la duplication.
+- Les composants qui se comportent comme des fonctions pures sont plus faciles à tester et à comprendre.
 
----
+### Négatives
 
-### 4. JSX
+- **Courbe d'apprentissage** : malgré le fait que React est plus simple que d'autres _frameworks_, il introduit des concepts qui peuvent être mélangeant. Donc, la courbe d'apprentissage en est directement affectée.
+- **JSX** : Malgré ces avantages, il peut être difficile pour les développeurs de séparer la logique du design.
+- **Mises à jour fréquentes** : C'est une bonne chose en soi, d'avoir des mises à jour. Mais elles peuvent demander de réécrire du code ou apporter des cassures.
 
-**React** avec les composants amène **JSX**.
+## Références
 
-**JSX** offre la possibilité d'écrire du HTML à même JavaScript. Pour modifier l'état (setColor) d'une fonction, l'utilisation d'un _hook_ (useState) est de mise.
-
-Exemple d'utilisation :
-
-```jsx
-import { useState } from 'react';
-import { createRoot } from 'react-dom/client';
-
-function FavoriteColor() {
-  const [color, setColor] = useState('red');
-
-  return (
-    <>
-      <h1>My favorite color is {color}!</h1>
-      <button type="button" onClick={() => setColor('blue')}>
-        Blue
-      </button>
-    </>
-  );
-}
-```
-
-[W3schools - React useState Hook](https://www.w3schools.com/react/react_usestate.asp)
-
-La syntaxe qui se rapproche du HTML permet une stucture des composants facilitant la lecture et de facto la compréhension.
-Aussi, le fait que React statut que la séparation pertinente soit entre les _responsabiliés_. Ce qui veut dire que les composants prennent en charge leur résultat et règles de fonctionnement.
-Cette reconnaissance est tout à fait logique et en fait une avantage incontestable.
+- Why You Should (or Shouldn’t) Use React: Pros and Cons Explained : https://medium.com/@mk01284740033/why-you-should-or-shouldnt-use-react-pros-and-cons-explained-630f8a8f4809
+- Christian Jauvin, _INF 1410 : Initiation au génie logiciel_, module 3, p. 288-289.
+- Decision record template by Michael Nygard : https://github.com/architecture-decision-record/architecture-decision-record/tree/main/locales/en-001/templates/decision-record-template-by-michael-nygard
