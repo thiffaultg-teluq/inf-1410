@@ -7,6 +7,7 @@ Projet de session pour le cours d'initiation au génie logiciel (INF1410)
 ### Structure
 
 ```text
+apps/api/                    API REST (FastAPI, SQLAlchemy, Alembic)
 libs/ventes-de-garage-core/  Logique métier partagée
 docker-compose.yml           PostgreSQL de développement
 ```
@@ -22,7 +23,10 @@ docker-compose.yml           PostgreSQL de développement
 cp .env.example .env                  # une fois
 uv sync                               # dépendances Python
 
-docker compose up -d                  # PostgreSQL : localhost:5432
+docker compose up -d                  # 1. PostgreSQL
+(cd apps/api && uv run alembic upgrade head)   # 2. migrations
+
+uv run fastapi dev apps/api/src/ventes_de_garage_api/main.py   # 3. API : http://localhost:8000/api/docs
 ```
 
 ### Vérifications (mêmes que le CI)

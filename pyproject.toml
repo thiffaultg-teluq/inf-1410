@@ -14,17 +14,20 @@ description = "Projet de session INF1410 : plateforme de ventes de garage"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "ventes-de-garage-api",
     "ventes-de-garage-core",
 ]
 
 [tool.uv.workspace]
-members = ["libs/*"]
+members = ["apps/api", "libs/*"]
 
 [tool.uv.sources]
+ventes-de-garage-api = { workspace = true }
 ventes-de-garage-core = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
@@ -40,17 +43,18 @@ dev = [
 target-version = "py312"
 
 [tool.mypy]
-files = ["libs"]
+files = ["apps/api", "libs"]
 # Plusieurs membres auront un dossier tests/ : évite les conflits de noms de modules.
 explicit_package_bases = true
-mypy_path = ["libs/ventes-de-garage-core/src"]
+mypy_path = ["apps/api/src", "libs/ventes-de-garage-core/src"]
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
-testpaths = ["libs"]
+testpaths = ["apps/api", "libs"]
 # Permet d'avoir des fichiers de test du même nom dans plusieurs membres.
 addopts = ["--import-mode=importlib"]
 
 [tool.coverage.run]
 # Mesure le code des bibliothèques (pas les fichiers de test eux-mêmes).
 # Ajouter ici chaque nouveau paquet du workspace.
-source_pkgs = ["ventes_de_garage_core"]
+source_pkgs = ["ventes_de_garage_api", "ventes_de_garage_core"]

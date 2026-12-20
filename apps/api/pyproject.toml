@@ -1,0 +1,26 @@
+# API REST de la plateforme (FastAPI). Voir docs/adr/0002-API.md et 0003-FastAPI.md.
+#
+# Lancer en développement (depuis la racine du dépôt) :
+#   uv run fastapi dev apps/api/src/ventes_de_garage_api/main.py
+
+[project]
+name = "ventes-de-garage-api"
+version = "0.1.0"
+description = "API REST de la plateforme de ventes de garage"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi[standard]>=0.168.3",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
+    "ventes-de-garage-core",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+ventes-de-garage-core = { workspace = true }

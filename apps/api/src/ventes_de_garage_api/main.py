@@ -1,0 +1,17 @@
+"""Point d'entrée de l'API.
+
+Toutes les routes sont sous le préfixe /api : en production, le reverse proxy
+envoie /api/* à FastAPI et le reste au frontend React (même domaine, pas de CORS).
+En développement, le serveur Vite fait la même chose avec son proxy.
+"""
+
+from fastapi import FastAPI
+
+from ventes_de_garage_api.routes import health
+
+app = FastAPI(
+    title="Ventes de garage",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+)
+app.include_router(health.router, prefix="/api")
