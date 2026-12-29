@@ -23,7 +23,7 @@ erDiagram
     Permission ||--o{ RolePermission : "est accordée via"
 
     %% Régions et ventes de garage
-    Region ||--o{ RegionPostalCodePrefix : "couvre"
+    Region ||..o{ RegionPostalCodePrefix : "couvre"
     Region ||..o{ GarageSale : "accueille"
     GarageSaleStatus ||..o{ GarageSale : "qualifie"
     User ||..o{ Participation : "s'inscrit"
@@ -106,8 +106,8 @@ erDiagram
     }
 
     RegionPostalCodePrefix {
-        BIGINT RegionId PK, FK "→ Region.Id"
         CHAR(3) Prefix PK
+        BIGINT RegionId FK "→ Region.Id"
     }
 
     GarageSale {
@@ -321,7 +321,7 @@ Une région couvre des préfixes de code postal et accueille des ventes de garag
 
 ```mermaid
 erDiagram
-    Region ||--o{ RegionPostalCodePrefix : "couvre"
+    Region ||..o{ RegionPostalCodePrefix : "couvre"
     Region ||..o{ GarageSale : "accueille"
     GarageSaleStatus ||..o{ GarageSale : "qualifie"
     User ||..o{ Participation : "s'inscrit"
@@ -338,8 +338,8 @@ erDiagram
     }
 
     RegionPostalCodePrefix {
-        BIGINT RegionId PK, FK "→ Region.Id"
         CHAR(3) Prefix PK
+        BIGINT RegionId FK "→ Region.Id"
     }
 
     GarageSale {
@@ -688,6 +688,8 @@ erDiagram
 
 ## Tables
 
+Dans PostgreSQL, les noms sont en `snake_case` : `GarageSale.DateStart` devient `garage_sale.date_start`. PostgreSQL met en minuscules les noms écrits sans guillemets; cette convention évite d'avoir à en mettre partout.
+
 ### User
 
 Comptes des utilisateurs de la plateforme. Contient les informations d'identité, l'adresse courriel servant à la connexion, le mot de passe haché ainsi que la date du dernier changement de mot de passe. `StripeCustomerId` (facultatif) référence le client Stripe associé à l'utilisateur afin de le réutiliser d'un paiement à l'autre.
@@ -770,12 +772,12 @@ Régions géographiques dans lesquelles sont organisées les ventes de garage. S
 
 ### RegionPostalCodePrefix
 
-Préfixes de code postal (3 premiers caractères, RTA) couverts par chaque région. Permet de déterminer automatiquement la région d'une adresse à partir de son code postal.
+Préfixes de code postal (3 premiers caractères, RTA) couverts par chaque région. Permet de déterminer automatiquement la région d'une adresse à partir de son code postal. `Prefix` est la clé primaire : un préfixe appartient donc à une seule région.
 
-|        | Champ      | Type    | Référence   |
-| ------ | ---------- | ------- | ----------- |
-| PK, FK | `RegionId` | BIGINT  | `Region.Id` |
-| PK     | `Prefix`   | CHAR(3) |             |
+|     | Champ      | Type    | Référence   |
+| --- | ---------- | ------- | ----------- |
+| PK  | `Prefix`   | CHAR(3) |             |
+| FK  | `RegionId` | BIGINT  | `Region.Id` |
 
 ### GarageSale
 
