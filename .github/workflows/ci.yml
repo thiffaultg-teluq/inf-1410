@@ -1,7 +1,8 @@
 # Pipeline CI : exécute les vérifications et la suite de tests à chaque push.
 #
 # Workspace uv : toutes les commandes s'exécutent depuis la racine du dépôt.
-# Jalon 1 : seule la bibliothèque libs/ventes-de-garage-core existe.
+# Job « python » : libs/ventes-de-garage-core et apps/api (les tests de l'API
+# utilisent SQLite en mémoire : pas besoin de PostgreSQL dans le CI pour l'instant).
 # Les jobs frontend (React), base de données (PostgreSQL) et Docker
 # seront ajoutés quand le code correspondant sera implanté.
 

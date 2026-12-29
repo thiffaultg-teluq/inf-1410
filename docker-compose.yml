@@ -1,0 +1,28 @@
+# Services de développement local.
+#
+#   docker compose up -d     # démarre PostgreSQL en arrière-plan
+#   docker compose down      # l'arrête (les données restent dans le volume)
+#   docker compose down -v   # l'arrête ET efface les données
+#
+# L'API et le frontend roulent directement sur la machine (voir README).
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ventes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ventes}
+      POSTGRES_DB: ${POSTGRES_DB:-ventes_de_garage}
+    ports:
+      # Accessible seulement depuis la machine locale.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:

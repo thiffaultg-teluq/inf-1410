@@ -2,6 +2,39 @@
 
 Projet de session pour le cours d'initiation au génie logiciel (INF1410)
 
+## Développement local
+
+### Structure
+
+```text
+apps/api/                    API REST (FastAPI, SQLAlchemy, Alembic)
+libs/ventes-de-garage-core/  Logique métier partagée
+docker-compose.yml           PostgreSQL de développement
+```
+
+### Prérequis
+
+- [uv](https://docs.astral.sh/uv/) (Python 3.12+)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (pour PostgreSQL)
+
+### Démarrer
+
+```bash
+cp .env.example .env                  # une fois
+uv sync                               # dépendances Python
+
+docker compose up -d                  # 1. PostgreSQL
+(cd apps/api && uv run alembic upgrade head)   # 2. migrations
+
+uv run fastapi dev apps/api/src/ventes_de_garage_api/main.py   # 3. API : http://localhost:8000/api/docs
+```
+
+### Vérifications (mêmes que le CI)
+
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest --cov
+```
+
 ## Vision client
 
 ### Qui est l'utilisateur?
