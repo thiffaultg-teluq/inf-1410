@@ -11,6 +11,9 @@ node_modules/
 .ruff_cache/
 .pytest_cache/
 
+# Réglages locaux de Claude Code
+.claude/
+
 # Variables d'environnement locales (secrets)
 .env
 
