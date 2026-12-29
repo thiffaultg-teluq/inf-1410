@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 .venv/
 
+# Node.js
+node_modules/
+
 # Caches des outils
 .mypy_cache/
 .ruff_cache/
