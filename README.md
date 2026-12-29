@@ -8,6 +8,7 @@ Projet de session pour le cours d'initiation au génie logiciel (INF1410)
 
 ```text
 apps/api/                    API REST (FastAPI, SQLAlchemy, Alembic)
+apps/web/                    Frontend (React, Vite, TypeScript)
 libs/ventes-de-garage-core/  Logique métier partagée
 docker-compose.yml           PostgreSQL de développement
 ```
@@ -15,6 +16,7 @@ docker-compose.yml           PostgreSQL de développement
 ### Prérequis
 
 - [uv](https://docs.astral.sh/uv/) (Python 3.12+)
+- [Node.js](https://nodejs.org/) 22+
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (pour PostgreSQL)
 
 ### Démarrer
@@ -22,17 +24,22 @@ docker-compose.yml           PostgreSQL de développement
 ```bash
 cp .env.example .env                  # une fois
 uv sync                               # dépendances Python
+(cd apps/web && npm install)          # dépendances du frontend
 
 docker compose up -d                  # 1. PostgreSQL
 (cd apps/api && uv run alembic upgrade head)   # 2. migrations
 
 uv run fastapi dev apps/api/src/ventes_de_garage_api/main.py   # 3. API : http://localhost:8000/api/docs
+cd apps/web && npm run dev            # 4. frontend (autre terminal) : http://localhost:5173
 ```
+
+La page d'accueil affiche l'état de l'API et de la base de données.
 
 ### Vérifications (mêmes que le CI)
 
 ```bash
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest --cov
+(cd apps/web && npm run lint && npm run build)
 ```
 
 ## Vision client

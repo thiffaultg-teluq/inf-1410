@@ -3,8 +3,9 @@
 # Workspace uv : toutes les commandes s'exécutent depuis la racine du dépôt.
 # Job « python » : libs/ventes-de-garage-core et apps/api (les tests de l'API
 # utilisent SQLite en mémoire : pas besoin de PostgreSQL dans le CI pour l'instant).
-# Les jobs frontend (React), base de données (PostgreSQL) et Docker
-# seront ajoutés quand le code correspondant sera implanté.
+# Job « web » : frontend React dans apps/web.
+# Les jobs base de données (PostgreSQL) et Docker seront ajoutés quand le code
+# correspondant sera implanté.
 
 name: CI
 
@@ -55,3 +56,32 @@ jobs:
 
       - name: Vérification des dépendances (pip-audit)
         run: uv run --with pip-audit pip-audit
+
+  web:
+    name: Frontend React (apps/web)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Vérification des types + build
+        run: npm run build
+
+      - name: Vérification des dépendances (npm audit)
+        run: npm audit --audit-level=high
