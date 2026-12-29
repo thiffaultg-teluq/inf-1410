@@ -1,4 +1,4 @@
-"""Fixtures communes : un client HTTP branché sur une base SQLite en mémoire.
+"""Fixtures communes : une base SQLite en mémoire et un client HTTP branché dessus.
 
 Les tests n'ont donc pas besoin de PostgreSQL pour rouler.
 """
@@ -7,20 +7,34 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
-from ventes_de_garage_api.db import get_session
+from ventes_de_garage_api import models  # noqa: F401  (enregistre les tables dans Base.metadata)
+from ventes_de_garage_api.db import Base, get_session
 from ventes_de_garage_api.main import app
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
+def engine() -> Iterator[Engine]:
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    Base.metadata.create_all(engine)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def session(engine: Engine) -> Iterator[Session]:
+    with Session(engine) as session:
+        yield session
+
+
+@pytest.fixture
+def client(engine: Engine) -> Iterator[TestClient]:
     testing_session = sessionmaker(bind=engine)
 
     def override_get_session() -> Iterator[Session]:
@@ -31,4 +45,3 @@ def client() -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
-    engine.dispose()
