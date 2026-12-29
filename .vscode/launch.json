@@ -1,0 +1,39 @@
+{
+  // Débogage avec l'extension Python de VS Code (F5).
+  // Sélectionner d'abord l'interpréteur du dossier .venv (Python: Select Interpreter).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Tests : fichier ouvert",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-v"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Tests : tous",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-v"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      // Arrêter d'abord « fastapi dev », qui utilise le même port.
+      // Sans rechargement automatique : relancer après une modification.
+      "name": "API (port 8000)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["ventes_de_garage_api.main:app", "--port", "8000"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}
