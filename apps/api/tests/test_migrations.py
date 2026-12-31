@@ -7,6 +7,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 from ventes_de_garage_api.config import get_settings
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -47,6 +48,22 @@ def test_statuts_ajoutes_par_la_migration(database_url: str) -> None:
         "terminé",
         "annulé",
     ]
+
+
+def test_format_des_prefixes_impose_par_la_migration(database_url: str) -> None:
+    # command.check ne compare pas les contraintes CHECK : on teste la base migrée.
+    command.upgrade(Config(ALEMBIC_INI), "head")
+    ajout = text(
+        "INSERT INTO region_postal_code_prefix (prefix, region_id) VALUES (:prefixe, 1)"
+    )
+
+    engine = create_engine(database_url)
+    with engine.connect() as connection:
+        connection.execute(text("INSERT INTO region (id, name) VALUES (1, 'Test')"))
+        connection.execute(ajout, {"prefixe": "J6S"})
+        with pytest.raises(IntegrityError, match="prefix_format"):
+            connection.execute(ajout, {"prefixe": "j6s"})
+    engine.dispose()
 
 
 def test_migrations_reversibles(database_url: str) -> None:

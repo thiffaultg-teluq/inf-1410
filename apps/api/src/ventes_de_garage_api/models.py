@@ -8,7 +8,15 @@ grâce à l'import de ce module dans migrations/env.py.
 
 from datetime import datetime
 
-from sqlalchemy import CHAR, BigInteger, DateTime, ForeignKey, Integer, String
+from sqlalchemy import (
+    CHAR,
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ventes_de_garage_api.db import Base
@@ -25,9 +33,24 @@ class Region(Base):
 
 
 class RegionPostalCodePrefix(Base):
-    """Le préfixe est la clé primaire : il appartient à une seule région."""
+    """Le préfixe est la clé primaire : il appartient à une seule région.
+
+    La contrainte impose le format A1A en majuscules. Sans elle, « j6s » et « J6S »
+    seraient deux préfixes différents, donc attribuables à deux régions.
+    """
 
     __tablename__ = "region_postal_code_prefix"
+    # Sans expression régulière : la syntaxe diffère entre PostgreSQL et SQLite.
+    __table_args__ = (
+        CheckConstraint(
+            "prefix = upper(prefix)"
+            " AND length(prefix) = 3"
+            " AND substr(prefix, 1, 1) BETWEEN 'A' AND 'Z'"
+            " AND substr(prefix, 2, 1) BETWEEN '0' AND '9'"
+            " AND substr(prefix, 3, 1) BETWEEN 'A' AND 'Z'",
+            name="prefix_format",
+        ),
+    )
 
     prefix: Mapped[str] = mapped_column(CHAR(3), primary_key=True)
     region_id: Mapped[int] = mapped_column(ForeignKey("region.id"), index=True)
