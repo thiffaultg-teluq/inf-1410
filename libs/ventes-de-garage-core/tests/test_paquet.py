@@ -44,4 +44,5 @@ def test_wheel_contient_les_modules(tmp_path: Path) -> None:
 
     # Modules attendus : chaque module ajouté dans src/ devrait être listé ici.
     assert f"{NOM_MODULE}/__init__.py" in noms
+    assert f"{NOM_MODULE}/postal_code.py" in noms
     assert f"{NOM_MODULE}/py.typed" in noms
