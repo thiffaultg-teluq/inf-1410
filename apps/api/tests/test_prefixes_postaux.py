@@ -19,7 +19,9 @@ def test_prefixe_valide(session: Session, region_id: int) -> None:
     session.flush()
 
 
-@pytest.mark.parametrize("prefixe", ["j6s", "J6s", "J6", "J6S0", "JJS", "66S", "J66"])
+@pytest.mark.parametrize(
+    "prefixe", ["j6s", "J6s", "J6", "J6S0", "JJS", "66S", "J66", "É6S", "J6É"]
+)
 def test_prefixe_invalide(session: Session, region_id: int, prefixe: str) -> None:
     session.add(RegionPostalCodePrefix(prefix=prefixe, region_id=region_id))
 

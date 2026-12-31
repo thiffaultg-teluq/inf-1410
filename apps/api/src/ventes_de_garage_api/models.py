@@ -7,6 +7,7 @@ grâce à l'import de ce module dans migrations/env.py.
 """
 
 from datetime import datetime
+from string import ascii_uppercase, digits
 
 from sqlalchemy import (
     CHAR,
@@ -23,6 +24,10 @@ from ventes_de_garage_api.db import Base
 
 # SQLite (utilisé par les tests) ne numérote automatiquement que les clés INTEGER.
 BigIntId = BigInteger().with_variant(Integer, "sqlite")
+
+# Listes SQL ('A', 'B', ...) pour la contrainte sur le format des préfixes.
+_LETTERS = ", ".join(f"'{letter}'" for letter in ascii_uppercase)
+_DIGITS = ", ".join(f"'{digit}'" for digit in digits)
 
 
 class Region(Base):
@@ -41,13 +46,13 @@ class RegionPostalCodePrefix(Base):
 
     __tablename__ = "region_postal_code_prefix"
     # Sans expression régulière : la syntaxe diffère entre PostgreSQL et SQLite.
+    # Listes et non BETWEEN, qui accepte « É » selon la collation de PostgreSQL.
     __table_args__ = (
         CheckConstraint(
-            "prefix = upper(prefix)"
-            " AND length(prefix) = 3"
-            " AND substr(prefix, 1, 1) BETWEEN 'A' AND 'Z'"
-            " AND substr(prefix, 2, 1) BETWEEN '0' AND '9'"
-            " AND substr(prefix, 3, 1) BETWEEN 'A' AND 'Z'",
+            "length(prefix) = 3"
+            f" AND substr(prefix, 1, 1) IN ({_LETTERS})"
+            f" AND substr(prefix, 2, 1) IN ({_DIGITS})"
+            f" AND substr(prefix, 3, 1) IN ({_LETTERS})",
             name="prefix_format",
         ),
     )

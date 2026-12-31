@@ -23,6 +23,11 @@ def database_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[st
     get_settings.cache_clear()
 
 
+def test_migrations_lisibles_sans_base() -> None:
+    # Comme « alembic heads » : charge les fichiers hors d'une migration en cours.
+    command.heads(Config(ALEMBIC_INI))
+
+
 def test_migrations_correspondent_aux_modeles(database_url: str) -> None:
     config = Config(ALEMBIC_INI)
     command.upgrade(config, "head")

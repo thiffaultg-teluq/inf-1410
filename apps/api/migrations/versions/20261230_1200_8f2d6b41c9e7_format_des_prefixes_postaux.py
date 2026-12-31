@@ -7,22 +7,27 @@ Create Date: 2026-12-30 12:00:00
 """
 
 from collections.abc import Sequence
+from string import ascii_uppercase, digits
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.schema import conv
 
 revision: str = "8f2d6b41c9e7"
 down_revision: str | Sequence[str] | None = "1c3a7438cba0"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-PREFIX_FORMAT_NAME = op.f("ck_region_postal_code_prefix_prefix_format")
+# conv et non op.f, qui ne fonctionne pas hors d'une migration en cours (alembic heads).
+PREFIX_FORMAT_NAME = conv("ck_region_postal_code_prefix_prefix_format")
+# Listes et non BETWEEN, qui accepte « É » selon la collation de PostgreSQL.
+LETTERS = ", ".join(f"'{letter}'" for letter in ascii_uppercase)
+DIGITS = ", ".join(f"'{digit}'" for digit in digits)
 PREFIX_FORMAT = sa.CheckConstraint(
-    "prefix = upper(prefix)"
-    " AND length(prefix) = 3"
-    " AND substr(prefix, 1, 1) BETWEEN 'A' AND 'Z'"
-    " AND substr(prefix, 2, 1) BETWEEN '0' AND '9'"
-    " AND substr(prefix, 3, 1) BETWEEN 'A' AND 'Z'",
+    "length(prefix) = 3"
+    f" AND substr(prefix, 1, 1) IN ({LETTERS})"
+    f" AND substr(prefix, 2, 1) IN ({DIGITS})"
+    f" AND substr(prefix, 3, 1) IN ({LETTERS})",
     name=PREFIX_FORMAT_NAME,
 )
 
