@@ -25,6 +25,9 @@ from ventes_de_garage_api.db import Base
 # SQLite (utilisé par les tests) ne numérote automatiquement que les clés INTEGER.
 BigIntId = BigInteger().with_variant(Integer, "sqlite")
 
+# Une vente à ce statut ne doit pas être visible du public.
+DRAFT_STATUS = "brouillon"
+
 # Listes SQL ('A', 'B', ...) pour la contrainte sur le format des préfixes.
 _LETTERS = ", ".join(f"'{letter}'" for letter in ascii_uppercase)
 _DIGITS = ", ".join(f"'{digit}'" for digit in digits)
