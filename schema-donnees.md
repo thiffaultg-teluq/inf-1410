@@ -772,7 +772,7 @@ Régions géographiques dans lesquelles sont organisées les ventes de garage. S
 
 ### RegionPostalCodePrefix
 
-Préfixes de code postal (3 premiers caractères, RTA) couverts par chaque région. Permet de déterminer automatiquement la région d'une adresse à partir de son code postal. `Prefix` est la clé primaire : un préfixe appartient donc à une seule région.
+Préfixes de code postal (3 premiers caractères, RTA) couverts par chaque région. Permet de déterminer automatiquement la région d'une adresse à partir de son code postal. `Prefix` est la clé primaire : un préfixe appartient donc à une seule région. Une contrainte `CHECK` impose le format A1A en majuscules, pour que « j6s » et « J6S » ne soient pas deux préfixes différents.
 
 |     | Champ      | Type    | Référence   |
 | --- | ---------- | ------- | ----------- |
@@ -825,7 +825,7 @@ Inscription d'un utilisateur à une vente de garage. Précise l'adresse où il t
 
 ### ParticipationStatus
 
-Table de référence des statuts possibles d'une inscription à une vente de garage (ex. en attente de paiement, approuvée, refusée, annulée). Une inscription est créée « en attente de paiement » et passe à « approuvée » lorsque le webhook Stripe confirme le paiement des frais d'inscription. Chaque `Participation` y est rattachée par `ParticipationStatusId`. Les valeurs permises sont donc centralisées et peuvent être modifiées sans toucher au schéma.
+Table de référence des statuts possibles d'une inscription à une vente de garage (ex. en attente de paiement, approuvée, refusée, annulée). Une inscription est créée « en attente de paiement » et passe à « approuvée » lorsque le webhook Stripe confirme le paiement des frais d'inscription. Un responsable peut ensuite refuser une inscription approuvée (modération) : elle passe à « refusée » et les frais payés sont remboursés au complet (voir `Refund`). Chaque `Participation` y est rattachée par `ParticipationStatusId`. Les valeurs permises sont donc centralisées et peuvent être modifiées sans toucher au schéma.
 
 |     | Champ  | Type        | Référence |
 | --- | ------ | ----------- | --------- |
@@ -879,7 +879,7 @@ Inscription d'un marchand à une vente de garage. Une fois approuvée, le commer
 
 ### MerchantParticipationStatus
 
-Table de référence des statuts possibles de l'inscription d'un marchand (ex. en attente de paiement, approuvée, refusée, annulée). L'inscription passe à « approuvée » lorsque le webhook Stripe confirme le paiement des frais. Chaque `MerchantParticipation` y est rattachée par `MerchantParticipationStatusId`.
+Table de référence des statuts possibles de l'inscription d'un marchand (ex. en attente de paiement, approuvée, refusée, annulée). L'inscription passe à « approuvée » lorsque le webhook Stripe confirme le paiement des frais. Un responsable peut ensuite refuser une inscription approuvée (modération) : elle passe à « refusée » et les frais payés sont remboursés au complet (voir `Refund`). Chaque `MerchantParticipation` y est rattachée par `MerchantParticipationStatusId`.
 
 |     | Champ  | Type        | Référence |
 | --- | ------ | ----------- | --------- |
@@ -924,7 +924,7 @@ Table d'association entre les items et les participations (relation plusieurs-à
 
 ### ItemStatus
 
-Table de référence des statuts possibles d'un item (ex. disponible, réservé, vendu, retiré). Un item passe à « réservé » pendant le passage à la caisse, puis à « vendu » une fois le paiement confirmé, ou redevient « disponible » si la session de paiement expire. Chaque `Item` y est rattaché par `ItemStatusId`. Les valeurs permises sont donc centralisées et peuvent être modifiées sans toucher au schéma.
+Table de référence des statuts possibles d'un item (ex. disponible, réservé, vendu, retiré). Un item passe à « réservé » pendant le passage à la caisse, puis à « vendu » une fois le paiement confirmé, ou redevient « disponible » si la session de paiement expire ou si la vente est annulée ou remboursée avant la récupération de l'item. Chaque `Item` y est rattaché par `ItemStatusId`. Les valeurs permises sont donc centralisées et peuvent être modifiées sans toucher au schéma.
 
 |     | Champ  | Type        | Référence |
 | --- | ------ | ----------- | --------- |
@@ -1053,7 +1053,7 @@ Table de référence des statuts possibles de la partie d'une commande revenant 
 
 ### OrderItem
 
-Item vendu dans le cadre d'une commande. Le titre et le prix sont copiés au moment de l'achat afin que l'historique reste exact même si l'item est modifié par la suite. Un index unique partiel sur `ItemId` (pour les commandes non annulées et non expirées) empêche qu'un même item soit vendu deux fois.
+Item vendu dans le cadre d'une commande. Le titre et le prix sont copiés au moment de l'achat afin que l'historique reste exact même si l'item est modifié par la suite. Un index unique partiel sur `ItemId` (pour les ventes encore actives) empêche qu'un même item soit vendu deux fois. Une vente n'est plus active si la commande est expirée, annulée ou remboursée, ou si la partie du vendeur (`SellerOrder`) est annulée ou remboursée : l'item peut alors être revendu, même si le reste de la commande est maintenu.
 
 |     | Champ           | Type         | Référence        |
 | --- | --------------- | ------------ | ---------------- |
@@ -1065,7 +1065,7 @@ Item vendu dans le cadre d'une commande. Le titre et le prix sont copiés au mom
 
 ### Payment
 
-Paiement effectué par l'entremise de Stripe Checkout. Sert à la fois aux frais d'inscription d'un vendeur (`ParticipationId`), aux frais d'inscription d'un marchand (`MerchantParticipationId`) et aux commandes en ligne (`OrderId`); exactement un des trois doit être renseigné (contrainte `CHECK`). Aucune donnée de carte n'est conservée, seulement les identifiants Stripe. Le statut est mis à jour uniquement par les webhooks Stripe. Un index unique partiel empêche qu'une même participation, participation de marchand ou commande ait plus d'un paiement réussi.
+Paiement effectué par l'entremise de Stripe Checkout. Sert à la fois aux frais d'inscription d'un vendeur (`ParticipationId`), aux frais d'inscription d'un marchand (`MerchantParticipationId`) et aux commandes en ligne (`OrderId`); exactement un des trois doit être renseigné (contrainte `CHECK`). Aucune donnée de carte n'est conservée, seulement les identifiants Stripe. Le statut est mis à jour uniquement par les webhooks Stripe. Un index unique partiel empêche qu'une même participation, participation de marchand ou commande ait plus d'un paiement encaissé, c'est-à-dire « réussi » ou « partiellement remboursé ». Un paiement remboursé au complet ne bloque pas un nouveau paiement.
 
 |     | Champ                     | Type                 | Référence                  |
 | --- | ------------------------- | -------------------- | -------------------------- |
@@ -1093,7 +1093,7 @@ Table de référence des statuts possibles d'un paiement (ex. en attente, réuss
 
 ### Refund
 
-Remboursements liés à un paiement, par exemple lors de l'annulation d'une vente de garage ou d'un item non récupéré. `SellerOrderId` permet de rembourser uniquement la partie d'un vendeur; si l'argent lui a déjà été versé, `StripeTransferReversalId` référence la reprise du virement. `RequestedByUserId` conserve l'utilisateur ayant demandé le remboursement, à des fins de traçabilité.
+Remboursements liés à un paiement, par exemple lors de l'annulation d'une vente de garage, du refus d'une inscription déjà payée ou d'un item non récupéré. `SellerOrderId` permet de rembourser uniquement la partie d'un vendeur; si l'argent lui a déjà été versé, `StripeTransferReversalId` référence la reprise du virement. `RequestedByUserId` conserve l'utilisateur ayant demandé le remboursement, à des fins de traçabilité.
 
 |     | Champ                      | Type                 | Référence        |
 | --- | -------------------------- | -------------------- | ---------------- |
