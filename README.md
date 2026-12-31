@@ -28,6 +28,7 @@ uv sync                               # dépendances Python
 
 docker compose up -d                  # 1. PostgreSQL
 (cd apps/api && uv run alembic upgrade head)   # 2. migrations
+uv run python -m ventes_de_garage_api.seed     #    données fictives (facultatif)
 
 uv run fastapi dev apps/api/src/ventes_de_garage_api/main.py   # 3. API : http://localhost:8000/api/docs
 cd apps/web && npm run dev            # 4. frontend (autre terminal) : http://localhost:5173
