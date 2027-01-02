@@ -13,7 +13,6 @@ from sqlalchemy import (
     CHAR,
     BigInteger,
     CheckConstraint,
-    DateTime,
     ForeignKey,
     Integer,
     String,
@@ -85,5 +84,26 @@ class GarageSale(Base):
     # Montants en cents, avant taxes.
     registration_fee: Mapped[int]
     merchant_registration_fee: Mapped[int]
-    date_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    date_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    date_start: Mapped[datetime]
+    date_end: Mapped[datetime]
+
+
+class User(Base):
+    """Compte d'un utilisateur.
+
+    « user » est un mot réservé de PostgreSQL : SQLAlchemy met les guillemets, mais
+    il faut les écrire soi-même dans psql (SELECT * FROM "user").
+    """
+
+    __tablename__ = "user"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    first_name: Mapped[str] = mapped_column(String(96))
+    last_name: Mapped[str] = mapped_column(String(96))
+    # Toujours en minuscules (voir auth.py) : sinon, l'unicité serait contournable.
+    email: Mapped[str] = mapped_column(String(160), unique=True)
+    # Haché, jamais en clair.
+    password: Mapped[str] = mapped_column(String(255))
+    password_changed_on: Mapped[datetime]
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(255), unique=True)
+    date_creation: Mapped[datetime]
