@@ -16,6 +16,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Integer,
+    SmallInteger,
     String,
     Text,
 )
@@ -213,4 +214,95 @@ class Participation(RegistrationFees, Base):
     description: Mapped[str] = mapped_column(Text)
     participation_status_id: Mapped[int] = mapped_column(
         ForeignKey("participation_status.id")
+    )
+
+
+class Category(Base):
+    """Table de référence, remplie par la migration."""
+
+    __tablename__ = "category"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    name: Mapped[str] = mapped_column(String(96))
+
+
+class ItemStatusName(StrEnum):
+    AVAILABLE = "disponible"
+    # Pendant le passage à la caisse.
+    RESERVED = "réservé"
+    SOLD = "vendu"
+    WITHDRAWN = "retiré"
+
+
+class ItemStatus(ReferenceTable):
+    __tablename__ = "item_status"
+
+
+class SaleMode(StrEnum):
+    # En ligne (et sur place).
+    ONLINE = "online"
+    # Sur place seulement.
+    IN_PERSON = "in_person"
+
+
+class ItemCondition(StrEnum):
+    NEW = "neuf"
+    LIKE_NEW = "comme neuf"
+    GOOD = "bon"
+    WORN = "usé"
+
+
+class Item(Base):
+    """Objet à vendre. Un item vendu n'est plus jamais modifié ni supprimé."""
+
+    __tablename__ = "item"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), index=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("category.id"), index=True)
+    title: Mapped[str] = mapped_column(String(150))
+    description: Mapped[str] = mapped_column(Text)
+    # En cents.
+    price: Mapped[int]
+    condition: Mapped[str] = mapped_column(String(20))
+    item_status_id: Mapped[int] = mapped_column(ForeignKey("item_status.id"))
+    sale_mode: Mapped[str] = mapped_column(String(20))
+    date_creation: Mapped[datetime]
+
+
+class ItemParticipation(Base):
+    """Ventes de garage où l'item est offert."""
+
+    __tablename__ = "item_participation"
+
+    item_id: Mapped[int] = mapped_column(ForeignKey("item.id"), primary_key=True)
+    participation_id: Mapped[int] = mapped_column(
+        ForeignKey("participation.id"), primary_key=True, index=True
+    )
+    date_added: Mapped[datetime]
+
+
+class ItemPhoto(Base):
+    __tablename__ = "item_photo"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("item.id"), index=True)
+    url: Mapped[str] = mapped_column(String(500))
+    sort_order: Mapped[int] = mapped_column(SmallInteger)
+
+
+class Keyword(Base):
+    __tablename__ = "keyword"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    # Toujours en minuscules, pour éviter les doublons.
+    label: Mapped[str] = mapped_column(String(50), unique=True)
+
+
+class ItemKeyword(Base):
+    __tablename__ = "item_keyword"
+
+    item_id: Mapped[int] = mapped_column(ForeignKey("item.id"), primary_key=True)
+    keyword_id: Mapped[int] = mapped_column(
+        ForeignKey("keyword.id"), primary_key=True, index=True
     )
