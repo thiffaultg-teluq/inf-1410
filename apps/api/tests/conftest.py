@@ -142,3 +142,58 @@ def creer_vente(admin: TestClient) -> CreerVente:
         return vente
 
     return _creer_vente
+
+
+def inscrire(client: TestClient, vente: dict[str, Any]) -> dict[str, Any]:
+    """Inscrit un vendeur à une vente de garage."""
+    response = client.post(
+        f"/api/garage-sales/{vente['id']}/participations",
+        json={
+            "address": "12, rue Champlain",
+            "postal_code": "J6S1A1",
+            "hour_opening": "08:00:00",
+            "hour_closing": "16:00:00",
+        },
+    )
+    assert response.status_code == 201, response.text
+    resultat: dict[str, Any] = response.json()
+    return resultat
+
+
+@pytest.fixture
+def creer_item() -> Callable[..., dict[str, Any]]:
+    """Crée un item, offert dans une inscription si elle est précisée."""
+
+    def _creer_item(
+        client: TestClient, inscription: dict[str, Any] | None = None, **champs: Any
+    ) -> dict[str, Any]:
+        response = client.post(
+            "/api/items",
+            json={
+                "category_id": 6,
+                "title": "Chaise berçante",
+                "price": 2500,
+                "condition": "bon",
+                "sale_mode": "online",
+            }
+            | champs,
+        )
+        assert response.status_code == 201, response.text
+        if inscription is not None:
+            response = client.put(
+                f"/api/items/{response.json()['id']}/participations/{inscription['id']}"
+            )
+            assert response.status_code == 200, response.text
+        item: dict[str, Any] = response.json()
+        return item
+
+    return _creer_item
+
+
+@pytest.fixture
+def vendeur(
+    connecter: Connecter, creer_vente: CreerVente
+) -> tuple[TestClient, dict[str, Any]]:
+    """Vendeur et son inscription, approuvée parce que la vente est gratuite."""
+    client = connecter("Vendeur")
+    return client, inscrire(client, creer_vente(registration_fee=0))
