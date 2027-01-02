@@ -107,3 +107,45 @@ class User(Base):
     password_changed_on: Mapped[datetime]
     stripe_customer_id: Mapped[str | None] = mapped_column(String(255), unique=True)
     date_creation: Mapped[datetime]
+
+
+class Permission(Base):
+    """Table de référence, remplie par la migration. Codes : voir permissions.py."""
+
+    __tablename__ = "permission"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), unique=True)
+    title: Mapped[str] = mapped_column(String(64))
+
+
+class Role(Base):
+    """Table de référence, remplie par la migration."""
+
+    __tablename__ = "role"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), unique=True)
+    title: Mapped[str] = mapped_column(String(64))
+    description: Mapped[str] = mapped_column(String(255))
+
+
+class RolePermission(Base):
+    __tablename__ = "role_permission"
+
+    role_id: Mapped[int] = mapped_column(ForeignKey("role.id"), primary_key=True)
+    permission_id: Mapped[int] = mapped_column(
+        ForeignKey("permission.id"), primary_key=True
+    )
+
+
+class UserRole(Base):
+    __tablename__ = "user_role"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), index=True)
+    role_id: Mapped[int] = mapped_column(ForeignKey("role.id"))
+    # Nul : le rôle s'applique à toutes les régions.
+    region_id: Mapped[int | None] = mapped_column(ForeignKey("region.id"))
+    assigned_by_user_id: Mapped[int] = mapped_column(ForeignKey("user.id"))
+    date_assigned: Mapped[datetime]
