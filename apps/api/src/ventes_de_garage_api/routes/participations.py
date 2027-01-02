@@ -26,13 +26,21 @@ from ventes_de_garage_api.permissions import (
     require_permission,
 )
 from ventes_de_garage_api.references import reference_id
+from ventes_de_garage_api.registration_payments import close_registration
 from ventes_de_garage_api.registrations import (
     ACTIVE_STATUSES,
+    CheckoutOut,
+    RefusalIn,
     initial_status,
+    pay,
+    refuse,
+    require_active,
     require_address_in_region,
     require_open_sale,
+    require_unpaid,
 )
 from ventes_de_garage_api.routes.garage_sales import get_visible_sale
+from ventes_de_garage_api.stripe_gateway import StripeDep
 
 router = APIRouter(tags=["participations"])
 
@@ -121,24 +129,23 @@ def _public_out(participation: Participation) -> ParticipationPublicOut:
     )
 
 
-def _get_own_active_participation(
-    session: Session, user: User, participation_id: int
-) -> tuple[Participation, RegistrationStatusName]:
-    row = session.execute(
+def _lock_participation(
+    session: Session, participation_id: int, owner: User | None = None
+) -> tuple[Participation, str]:
+    """Verrouille l'inscription. Avec owner, seulement si elle lui appartient."""
+    query = (
         participations_with_status()
-        .where(Participation.id == participation_id, Participation.user_id == user.id)
+        .where(Participation.id == participation_id)
         .with_for_update(of=Participation)
-    ).one_or_none()
+    )
+    if owner is not None:
+        query = query.where(Participation.user_id == owner.id)
+    row = session.execute(query).tuples().one_or_none()
     if row is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, detail="Cette inscription n'existe pas."
         )
-    participation, status_name = row
-    if status_name not in ACTIVE_STATUSES:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, detail=f"Cette inscription est {status_name}."
-        )
-    return participation, RegistrationStatusName(status_name)
+    return row
 
 
 @router.get("/garage-sales/{garage_sale_id}/participations")
@@ -258,9 +265,8 @@ def update_participation(
     user: CurrentUser,
     session: SessionDep,
 ) -> ParticipationOut:
-    participation, status_name = _get_own_active_participation(
-        session, user, participation_id
-    )
+    participation, status_name = _lock_participation(session, participation_id, user)
+    require_active(status_name)
     sale, sale_status = get_visible_sale(session, user, participation.garage_sale_id)
     if sale_status not in (GarageSaleStatusName.OPEN, GarageSaleStatusName.ONGOING):
         raise HTTPException(
@@ -278,19 +284,48 @@ def update_participation(
     responses={status.HTTP_409_CONFLICT: {"description": "Annulation impossible"}},
 )
 def cancel_participation(
-    participation_id: int, user: CurrentUser, session: SessionDep
+    participation_id: int, user: CurrentUser, session: SessionDep, stripe: StripeDep
 ) -> ParticipationOut:
     """Annule une inscription qui n'est pas encore payée."""
-    participation, status_name = _get_own_active_participation(
-        session, user, participation_id
+    participation, status_name = _lock_participation(session, participation_id, user)
+    require_active(status_name)
+    require_unpaid(status_name)
+    close_registration(
+        session,
+        stripe,
+        participation,
+        RegistrationStatusName.CANCELLED,
+        reason="Annulée par le vendeur",
+        requested_by=user,
     )
-    if status_name != RegistrationStatusName.PENDING:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            detail="Cette inscription est déjà approuvée. Contactez un responsable.",
-        )
-    participation.participation_status_id = reference_id(
-        session, ParticipationStatus, RegistrationStatusName.CANCELLED
-    )
-    session.commit()
     return participation_out(participation, RegistrationStatusName.CANCELLED)
+
+
+@router.post(
+    "/participations/{participation_id}/checkout",
+    responses={status.HTTP_409_CONFLICT: {"description": "Paiement impossible"}},
+)
+def pay_participation(
+    participation_id: int, user: CurrentUser, session: SessionDep, stripe: StripeDep
+) -> CheckoutOut:
+    """Ouvre une page de paiement Stripe pour les frais d'inscription."""
+    participation, status_name = _lock_participation(session, participation_id, user)
+    require_active(status_name)
+    return pay(session, stripe, user, participation, status_name)
+
+
+@router.post(
+    "/participations/{participation_id}/refuse",
+    responses={status.HTTP_409_CONFLICT: {"description": "Inscription inactive"}},
+)
+def refuse_participation(
+    participation_id: int,
+    body: RefusalIn,
+    user: CurrentUser,
+    session: SessionDep,
+    stripe: StripeDep,
+) -> ParticipationOut:
+    """Refuse l'inscription et rembourse les frais payés (responsables seulement)."""
+    participation, status_name = _lock_participation(session, participation_id)
+    refuse(session, stripe, user, participation, status_name, body.reason)
+    return participation_out(participation, RegistrationStatusName.REFUSED)

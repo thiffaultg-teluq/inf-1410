@@ -9,17 +9,22 @@ grâce à l'import de ce module dans migrations/env.py.
 from datetime import datetime, time
 from enum import StrEnum
 from string import ascii_uppercase, digits
+from typing import Any
 
 from sqlalchemy import (
     CHAR,
+    JSON,
     BigInteger,
     CheckConstraint,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     String,
     Text,
+    text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 from ventes_de_garage_api.db import Base
@@ -264,6 +269,98 @@ class MerchantParticipation(RegistrationFees, Base):
         )
     )
     date_creation: Mapped[datetime]
+
+
+class PaymentStatusName(StrEnum):
+    PENDING = "en attente"
+    PAID = "réussi"
+    FAILED = "échoué"
+    EXPIRED = "expiré"
+    REFUNDED = "remboursé"
+    PARTIALLY_REFUNDED = "partiellement remboursé"
+
+
+class PaymentStatus(ReferenceTable):
+    __tablename__ = "payment_status"
+
+
+# Statuts « réussi » et « partiellement remboursé ». Un index ne peut pas lire une
+# autre table : il utilise donc les id, fixés par la migration qui crée ces statuts.
+_COLLECTED = text("payment_status_id IN (2, 6)")
+
+
+def _single_collected_payment(column: str) -> Index:
+    """Empêche de payer deux fois la même chose."""
+    return Index(
+        f"uq_payment_{column}_collected",
+        column,
+        unique=True,
+        postgresql_where=_COLLECTED,
+        sqlite_where=_COLLECTED,
+    )
+
+
+class Payment(Base):
+    """Paiement Stripe Checkout. Aucune donnée de carte n'est conservée."""
+
+    __tablename__ = "payment"
+    __table_args__ = (
+        CheckConstraint(
+            "(participation_id IS NULL) <> (merchant_participation_id IS NULL)",
+            name="single_target",
+        ),
+        _single_collected_payment("participation_id"),
+        _single_collected_payment("merchant_participation_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), index=True)
+    participation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("participation.id"), index=True
+    )
+    merchant_participation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("merchant_participation.id"), index=True
+    )
+    payment_status_id: Mapped[int] = mapped_column(ForeignKey("payment_status.id"))
+    # En cents, taxes comprises.
+    amount: Mapped[int]
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    stripe_checkout_session_id: Mapped[str | None] = mapped_column(
+        String(255), unique=True
+    )
+    stripe_payment_intent_id: Mapped[str | None] = mapped_column(
+        String(255), unique=True
+    )
+    date_creation: Mapped[datetime]
+    date_paid: Mapped[datetime | None]
+
+
+class Refund(Base):
+    __tablename__ = "refund"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payment.id"), index=True)
+    # En cents.
+    amount: Mapped[int]
+    reason: Mapped[str] = mapped_column(String(255))
+    stripe_refund_id: Mapped[str] = mapped_column(String(255), unique=True)
+    requested_by_user_id: Mapped[int] = mapped_column(ForeignKey("user.id"))
+    date_creation: Mapped[datetime]
+
+
+class StripeEvent(Base):
+    """Journal des webhooks : un même événement n'est traité qu'une seule fois."""
+
+    __tablename__ = "stripe_event"
+
+    id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    type: Mapped[str] = mapped_column(String(100))
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql")
+    )
+    date_received: Mapped[datetime]
+    # Nulle tant que l'événement n'a pas été traité avec succès.
+    date_processed: Mapped[datetime | None]
 
 
 class Category(Base):

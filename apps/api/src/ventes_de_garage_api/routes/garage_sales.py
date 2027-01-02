@@ -24,6 +24,8 @@ from ventes_de_garage_api.permissions import (
     require_permission,
 )
 from ventes_de_garage_api.references import reference_id
+from ventes_de_garage_api.registration_payments import cancel_sale_registrations
+from ventes_de_garage_api.stripe_gateway import StripeDep
 
 router = APIRouter(prefix="/garage-sales", tags=["ventes de garage"])
 
@@ -190,9 +192,15 @@ def change_garage_sale_status(
     body: GarageSaleStatusIn,
     user: CurrentUser,
     session: SessionDep,
+    stripe: StripeDep,
 ) -> GarageSaleOut:
+    """Change le statut. Annuler la vente annule et rembourse aussi les inscriptions.
+
+    Si un remboursement échoue, refaire la même demande pour terminer les autres.
+    """
     sale, current = _get_managed_sale(session, user, garage_sale_id)
-    if body.status not in NEXT_STATUSES[current]:
+    resumed = current == body.status == GarageSaleStatusName.CANCELLED
+    if body.status not in NEXT_STATUSES[current] and not resumed:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail=f"Une vente au statut « {current} » ne peut pas passer à "
@@ -200,4 +208,6 @@ def change_garage_sale_status(
         )
     sale.garage_sale_status_id = reference_id(session, GarageSaleStatus, body.status)
     session.commit()
+    if body.status == GarageSaleStatusName.CANCELLED:
+        cancel_sale_registrations(session, stripe, sale, user)
     return garage_sale_out(sale, body.status)
