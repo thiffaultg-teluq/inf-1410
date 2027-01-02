@@ -267,7 +267,7 @@ erDiagram
         BIGINT Id PK
         VARCHAR(96) FirstName
         VARCHAR(96) LastName
-        VARCHAR(160) Email
+        VARCHAR(160) Email UK
         VARCHAR(255) Password
         TIMESTAMPTZ PasswordChangedOn
         VARCHAR(255) StripeCustomerId UK
@@ -692,14 +692,14 @@ Dans PostgreSQL, les noms sont en `snake_case` : `GarageSale.DateStart` devient 
 
 ### User
 
-Comptes des utilisateurs de la plateforme. Contient les informations d'identité, l'adresse courriel servant à la connexion, le mot de passe haché ainsi que la date du dernier changement de mot de passe. `StripeCustomerId` (facultatif) référence le client Stripe associé à l'utilisateur afin de le réutiliser d'un paiement à l'autre.
+Comptes des utilisateurs de la plateforme. Contient les informations d'identité, l'adresse courriel servant à la connexion, le mot de passe haché ainsi que la date du dernier changement de mot de passe. Le courriel est unique et enregistré en minuscules. Changer de mot de passe invalide les sessions ouvertes, grâce à `PasswordChangedOn`. `StripeCustomerId` (facultatif) référence le client Stripe associé à l'utilisateur afin de le réutiliser d'un paiement à l'autre.
 
 |     | Champ               | Type                 | Référence |
 | --- | ------------------- | -------------------- | --------- |
 | PK  | `Id`                | BIGINT               |           |
 |     | `FirstName`         | VARCHAR(96)          |           |
 |     | `LastName`          | VARCHAR(96)          |           |
-|     | `Email`             | VARCHAR(160)         |           |
+|     | `Email`             | VARCHAR(160), UNIQUE |           |
 |     | `Password`          | VARCHAR(255)         |           |
 |     | `PasswordChangedOn` | TIMESTAMPTZ          |           |
 |     | `StripeCustomerId`  | VARCHAR(255), UNIQUE |           |
