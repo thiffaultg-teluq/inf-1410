@@ -129,6 +129,20 @@ class User(Base):
     date_creation: Mapped[datetime]
 
 
+class PasswordReset(Base):
+    """Demande de réinitialisation du mot de passe, utilisable une seule fois."""
+
+    __tablename__ = "password_reset"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), index=True)
+    # Empreinte SHA-256 du jeton : lire la base ne suffit pas pour s'en servir.
+    token_hash: Mapped[str] = mapped_column(CHAR(64), unique=True)
+    created_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    expires_at: Mapped[datetime]
+
+
 class Permission(Base):
     """Table de référence, remplie par la migration. Codes : voir permissions.py."""
 

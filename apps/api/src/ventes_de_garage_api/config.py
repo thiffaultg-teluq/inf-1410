@@ -45,7 +45,17 @@ class Settings(BaseSettings):
     service_fee_percent: Decimal = Field(default=Decimal(0), ge=0, le=100)
     commission_percent: Decimal = Field(default=Decimal(0), ge=0, le=100)
 
-    # Adresse du frontend, où Stripe renvoie l'utilisateur après le paiement.
+    # Sans serveur SMTP, l'API fonctionne, mais « mot de passe oublié » répond 503.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    # À désactiver seulement avec le faux serveur de développement (Mailpit).
+    smtp_starttls: bool = True
+    email_from: str = "Ventes de garage <ne-pas-repondre@ventesdegarage.com>"
+
+    # Adresse du frontend, utilisée dans les courriels et par Stripe, qui y renvoie
+    # l'utilisateur après le paiement.
     frontend_url: str = "http://localhost:5173"
 
 

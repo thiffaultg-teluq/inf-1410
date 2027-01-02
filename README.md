@@ -10,7 +10,7 @@ Projet de session pour le cours d'initiation au génie logiciel (INF1410)
 apps/api/                    API REST (FastAPI, SQLAlchemy, Alembic)
 apps/web/                    Frontend (React, Vite, TypeScript)
 libs/ventes-de-garage-core/  Logique métier partagée
-docker-compose.yml           PostgreSQL de développement
+docker-compose.yml           PostgreSQL et Mailpit (courriels) de développement
 ```
 
 ### Prérequis
@@ -26,7 +26,7 @@ cp .env.example .env                  # une fois
 uv sync                               # dépendances Python
 (cd apps/web && npm install)          # dépendances du frontend
 
-docker compose up -d                  # 1. PostgreSQL
+docker compose up -d                  # 1. PostgreSQL et Mailpit
 (cd apps/api && uv run alembic upgrade head)   # 2. migrations
 uv run python -m ventes_de_garage_api.seed     #    données fictives (facultatif)
 
@@ -41,6 +41,8 @@ Pour gérer les régions, les ventes de garage et les rôles, il faut un adminis
 ```bash
 uv run python -m ventes_de_garage_api.grant_admin courriel@example.com
 ```
+
+En développement, les courriels (ex. mot de passe oublié) ne sont pas vraiment envoyés : Mailpit les affiche sur http://localhost:8025. Si le fichier `.env` existait déjà, y copier les variables `SMTP_*` de `.env.example`.
 
 ### Vérifications (mêmes que le CI)
 
