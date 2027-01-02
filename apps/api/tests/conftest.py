@@ -6,6 +6,7 @@ Les tests n'ont donc pas besoin de PostgreSQL pour rouler.
 import sqlite3
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -106,3 +107,38 @@ def admin(connecter: Connecter, session: Session) -> TestClient:
     client = connecter("Admin")
     grant_admin(session, "admin@example.com")
     return client
+
+
+CreerVente = Callable[..., dict[str, Any]]
+
+
+@pytest.fixture
+def creer_vente(admin: TestClient) -> CreerVente:
+    """Crée une vente ouverte aux inscriptions, dans une même région (J6S)."""
+    region = admin.post(
+        "/api/regions", json={"name": "Valleyfield", "postal_code_prefixes": ["J6S"]}
+    ).json()
+
+    def _creer_vente(**champs: Any) -> dict[str, Any]:
+        response = admin.post(
+            "/api/garage-sales",
+            json={
+                "region_id": region["id"],
+                "title": "Vente du printemps",
+                "registration_fee": 1500,
+                "merchant_registration_fee": 5000,
+                "date_start": "2027-05-15T08:00:00-04:00",
+                "date_end": "2027-05-16T17:00:00-04:00",
+            }
+            | champs,
+        )
+        assert response.status_code == 201, response.text
+        response = admin.put(
+            f"/api/garage-sales/{response.json()['id']}/status",
+            json={"status": "ouvert aux inscriptions"},
+        )
+        assert response.status_code == 200, response.text
+        vente: dict[str, Any] = response.json()
+        return vente
+
+    return _creer_vente
