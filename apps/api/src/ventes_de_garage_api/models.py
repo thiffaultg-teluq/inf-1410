@@ -7,6 +7,7 @@ grâce à l'import de ce module dans migrations/env.py.
 """
 
 from datetime import datetime
+from enum import StrEnum
 from string import ascii_uppercase, digits
 
 from sqlalchemy import (
@@ -23,9 +24,6 @@ from ventes_de_garage_api.db import Base
 
 # SQLite (utilisé par les tests) ne numérote automatiquement que les clés INTEGER.
 BigIntId = BigInteger().with_variant(Integer, "sqlite")
-
-# Une vente à ce statut ne doit pas être visible du public.
-DRAFT_STATUS = "brouillon"
 
 # Listes SQL ('A', 'B', ...) pour la contrainte sur le format des préfixes.
 _LETTERS = ", ".join(f"'{letter}'" for letter in ascii_uppercase)
@@ -63,13 +61,28 @@ class RegionPostalCodePrefix(Base):
     region_id: Mapped[int] = mapped_column(ForeignKey("region.id"), index=True)
 
 
-class GarageSaleStatus(Base):
-    """Table de référence, remplie par la migration."""
+class ReferenceTable(Base):
+    """Liste de valeurs permises, remplie par une migration."""
 
-    __tablename__ = "garage_sale_status"
+    __abstract__ = True
 
     id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
     name: Mapped[str] = mapped_column(String(56))
+
+
+class GarageSaleStatusName(StrEnum):
+    """Mêmes noms que dans la table garage_sale_status."""
+
+    # Pas visible du public.
+    DRAFT = "brouillon"
+    OPEN = "ouvert aux inscriptions"
+    ONGOING = "en cours"
+    ENDED = "terminé"
+    CANCELLED = "annulé"
+
+
+class GarageSaleStatus(ReferenceTable):
+    __tablename__ = "garage_sale_status"
 
 
 class GarageSale(Base):

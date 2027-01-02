@@ -53,6 +53,7 @@ def test_ventes_de_la_region_sans_brouillons_par_date(
     ]
     assert set(ventes[0]) == {
         "id",
+        "region_id",
         "title",
         "status",
         "registration_fee",
