@@ -6,22 +6,14 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import (
-    AfterValidator,
-    BaseModel,
-    ConfigDict,
-    Field,
-    StringConstraints,
-    UrlConstraints,
-)
-from pydantic_core import Url
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Select, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ventes_de_garage_api.auth import CurrentUser, OptionalUser
 from ventes_de_garage_api.db import SessionDep
-from ventes_de_garage_api.fields import Cents, LongText
+from ventes_de_garage_api.fields import Cents, ImageUrl, LongText
 from ventes_de_garage_api.models import (
     Category,
     GarageSale,
@@ -42,19 +34,13 @@ from ventes_de_garage_api.models import (
     User,
 )
 from ventes_de_garage_api.references import reference_id
-from ventes_de_garage_api.routes.participations import ACTIVE_STATUSES
+from ventes_de_garage_api.registrations import ACTIVE_STATUSES
 
 router = APIRouter(tags=["items"])
 
 # Une vente à ces statuts peut encore recevoir des items.
 ACTIVE_SALE_STATUSES = (GarageSaleStatusName.OPEN, GarageSaleStatusName.ONGOING)
 
-# Les images sont stockées à l'externe : l'API conserve seulement leur adresse.
-PhotoUrl = Annotated[
-    Url,
-    UrlConstraints(max_length=500, allowed_schemes=["https"], host_required=True),
-    AfterValidator(str),
-]
 KeywordLabel = Annotated[
     str,
     StringConstraints(
@@ -81,7 +67,7 @@ class ItemIn(BaseModel):
     condition: ItemCondition
     sale_mode: SaleMode
     # Dans l'ordre d'affichage : la première est la photo principale.
-    photos: Annotated[list[PhotoUrl], Field(max_length=10)] = []
+    photos: Annotated[list[ImageUrl], Field(max_length=10)] = []
     keywords: Annotated[set[KeywordLabel], Field(max_length=20)] = set()
 
 
