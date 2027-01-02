@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from ventes_de_garage_api.models import Permission, RolePermission, User, UserRole
 
 ADMIN_ROLE = "admin"
+MERCHANT_ROLE = "merchant"
 
 
 class PermissionCode(StrEnum):

@@ -217,6 +217,55 @@ class Participation(RegistrationFees, Base):
     )
 
 
+class MerchantType(ReferenceTable):
+    __tablename__ = "merchant_type"
+
+
+class Merchant(Base):
+    """Commerce local, géré par un utilisateur."""
+
+    __tablename__ = "merchant"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    owner_user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), index=True)
+    merchant_type_id: Mapped[int] = mapped_column(ForeignKey("merchant_type.id"))
+    name: Mapped[str] = mapped_column(String(96))
+    description: Mapped[str] = mapped_column(Text)
+    address: Mapped[str] = mapped_column(String(96))
+    postal_code: Mapped[str] = mapped_column(CHAR(6))
+    phone: Mapped[str | None] = mapped_column(String(20))
+    website: Mapped[str | None] = mapped_column(String(255))
+    logo_url: Mapped[str | None] = mapped_column(String(500))
+    date_creation: Mapped[datetime]
+
+
+class MerchantParticipationStatus(ReferenceTable):
+    """Mêmes noms que RegistrationStatusName."""
+
+    __tablename__ = "merchant_participation_status"
+
+
+class MerchantParticipation(RegistrationFees, Base):
+    """Inscription d'un marchand, pour s'afficher sur la carte d'une vente."""
+
+    __tablename__ = "merchant_participation"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    merchant_id: Mapped[int] = mapped_column(ForeignKey("merchant.id"), index=True)
+    garage_sale_id: Mapped[int] = mapped_column(
+        ForeignKey("garage_sale.id"), index=True
+    )
+    banner_url: Mapped[str | None] = mapped_column(String(500))
+    message: Mapped[str] = mapped_column(String(255))
+    # Nom explicite : celui de la convention dépasse les 63 caractères de PostgreSQL.
+    merchant_participation_status_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "merchant_participation_status.id", name="fk_merchant_participation_status"
+        )
+    )
+    date_creation: Mapped[datetime]
+
+
 class Category(Base):
     """Table de référence, remplie par la migration."""
 

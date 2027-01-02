@@ -7,7 +7,6 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import AfterValidator, BaseModel, model_validator
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
-from ventes_de_garage_core.postal_code import extract_prefix
 from ventes_de_garage_core.taxes import add_taxes
 
 from ventes_de_garage_api.auth import CurrentUser, OptionalUser
@@ -18,7 +17,6 @@ from ventes_de_garage_api.models import (
     GarageSaleStatusName,
     Participation,
     ParticipationStatus,
-    RegionPostalCodePrefix,
     RegistrationStatusName,
     User,
 )
@@ -28,11 +26,15 @@ from ventes_de_garage_api.permissions import (
     require_permission,
 )
 from ventes_de_garage_api.references import reference_id
+from ventes_de_garage_api.registrations import (
+    ACTIVE_STATUSES,
+    initial_status,
+    require_address_in_region,
+    require_open_sale,
+)
 from ventes_de_garage_api.routes.garage_sales import get_visible_sale
 
 router = APIRouter(tags=["participations"])
-
-ACTIVE_STATUSES = (RegistrationStatusName.PENDING, RegistrationStatusName.APPROVED)
 
 
 def _without_timezone(value: time) -> time:
@@ -119,37 +121,6 @@ def _public_out(participation: Participation) -> ParticipationPublicOut:
     )
 
 
-def initial_status(fee_total: int) -> RegistrationStatusName:
-    """Sans frais, il n'y a aucun paiement à attendre."""
-    if fee_total == 0:
-        return RegistrationStatusName.APPROVED
-    return RegistrationStatusName.PENDING
-
-
-def require_open_sale(
-    session: Session, user: User, garage_sale_id: int
-) -> tuple[GarageSale, GarageSaleStatusName]:
-    """Verrouille la vente : elle ne peut pas fermer pendant l'inscription."""
-    sale, sale_status = get_visible_sale(session, user, garage_sale_id, lock=True)
-    if sale_status != GarageSaleStatusName.OPEN:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            detail="Cette vente de garage n'est pas ouverte aux inscriptions.",
-        )
-    return sale, sale_status
-
-
-def _require_address_in_region(
-    session: Session, postal_code: str, region_id: int
-) -> None:
-    prefix = session.get(RegionPostalCodePrefix, extract_prefix(postal_code))
-    if prefix is None or prefix.region_id != region_id:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Cette adresse n'est pas dans la région de la vente de garage.",
-        )
-
-
 def _get_own_active_participation(
     session: Session, user: User, participation_id: int
 ) -> tuple[Participation, RegistrationStatusName]:
@@ -214,9 +185,8 @@ def create_participation(
     session: SessionDep,
 ) -> ParticipationOut:
     """Inscrit l'utilisateur. Les frais sont calculés et figés maintenant."""
-    # Le verrou sur la vente empêche aussi deux inscriptions simultanées.
-    sale, _ = require_open_sale(session, user, garage_sale_id)
-    _require_address_in_region(session, body.postal_code, sale.region_id)
+    sale = require_open_sale(session, user, garage_sale_id)
+    require_address_in_region(session, body.postal_code, sale.region_id)
     already_registered = session.execute(
         participations_with_status()
         .where(
@@ -296,7 +266,7 @@ def update_participation(
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail=f"Cette vente de garage est {sale_status}."
         )
-    _require_address_in_region(session, body.postal_code, sale.region_id)
+    require_address_in_region(session, body.postal_code, sale.region_id)
     for field, value in body.model_dump().items():
         setattr(participation, field, value)
     session.commit()
