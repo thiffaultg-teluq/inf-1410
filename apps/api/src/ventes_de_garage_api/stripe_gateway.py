@@ -29,6 +29,12 @@ class Checkout:
     url: str
 
 
+@dataclass(frozen=True)
+class SellerCapabilities:
+    charges_enabled: bool
+    payouts_enabled: bool
+
+
 @contextmanager
 def _stripe_errors() -> Iterator[None]:
     try:
@@ -113,25 +119,78 @@ class StripeGateway:
 
     def read_event(self, payload: bytes, signature: str) -> dict[str, Any]:
         """Vérifie que le webhook vient bien de Stripe et renvoie son contenu."""
-        secret = get_settings().stripe_webhook_secret
-        if secret is None:
+        settings = get_settings()
+        secrets = [
+            secret.get_secret_value()
+            for secret in (
+                settings.stripe_webhook_secret,
+                settings.stripe_connect_webhook_secret,
+            )
+            if secret is not None
+        ]
+        if not secrets:
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Les webhooks ne sont pas configurés.",
             )
-        try:
-            stripe.WebhookSignature.verify_header(
-                payload.decode(),
-                signature,
-                secret.get_secret_value(),
-                stripe.Webhook.DEFAULT_TOLERANCE,
+        for secret in secrets:
+            try:
+                stripe.WebhookSignature.verify_header(
+                    payload.decode(),
+                    signature,
+                    secret,
+                    stripe.Webhook.DEFAULT_TOLERANCE,
+                )
+                event: dict[str, Any] = json.loads(payload)
+            except (stripe.SignatureVerificationError, ValueError):
+                continue
+            return event
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Signature invalide.")
+
+    def create_seller_account(self, user: User) -> str:
+        """Crée un compte Connect géré par Stripe (formulaire et vérifications)."""
+        with _stripe_errors():
+            account = self._client.v1.accounts.create(
+                {
+                    "country": "CA",
+                    "email": user.email,
+                    "controller": {
+                        "stripe_dashboard": {"type": "express"},
+                        "fees": {"payer": "application"},
+                        "losses": {"payments": "application"},
+                    },
+                    "capabilities": {
+                        "card_payments": {"requested": True},
+                        "transfers": {"requested": True},
+                    },
+                    "metadata": {"user_id": str(user.id)},
+                },
+                {"idempotency_key": f"seller-account-{user.id}"},
             )
-            event: dict[str, Any] = json.loads(payload)
-        except (stripe.SignatureVerificationError, ValueError) as error:
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, detail="Signature invalide."
-            ) from error
-        return event
+        return account.id
+
+    def create_onboarding_url(self, account_id: str) -> str:
+        """Formulaire de Stripe, à usage unique, pour compléter le compte vendeur."""
+        frontend_url = get_settings().frontend_url.rstrip("/")
+        with _stripe_errors():
+            link = self._client.v1.account_links.create(
+                {
+                    "account": account_id,
+                    "type": "account_onboarding",
+                    "return_url": f"{frontend_url}/compte-vendeur",
+                    # Lien expiré ou déjà utilisé : le frontend en demande un autre.
+                    "refresh_url": f"{frontend_url}/compte-vendeur/reprendre",
+                }
+            )
+        return link.url
+
+    def get_seller_account(self, account_id: str) -> SellerCapabilities:
+        with _stripe_errors():
+            account = self._client.v1.accounts.retrieve(account_id)
+        return SellerCapabilities(
+            charges_enabled=bool(account.charges_enabled),
+            payouts_enabled=bool(account.payouts_enabled),
+        )
 
 
 StripeDep = Annotated[StripeGateway, Depends(StripeGateway)]

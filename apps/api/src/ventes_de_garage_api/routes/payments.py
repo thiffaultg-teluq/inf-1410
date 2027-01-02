@@ -22,6 +22,7 @@ from ventes_de_garage_api.registration_payments import (
     close_registration_payment,
     confirm_registration_payment,
 )
+from ventes_de_garage_api.routes.seller_account import update_seller_account
 from ventes_de_garage_api.stripe_gateway import StripeDep, StripeGateway
 
 router = APIRouter(tags=["paiements"])
@@ -120,6 +121,9 @@ def _lock_event(session: Session, content: dict[str, Any]) -> StripeEvent:
 def _process(
     session: Session, stripe: StripeGateway, event_type: str, content: dict[str, Any]
 ) -> None:
+    if event_type == "account.updated":
+        update_seller_account(session, stripe, content["id"])
+        return
     if not event_type.startswith("checkout.session."):
         return
     payment_id = (content.get("metadata") or {}).get("payment_id")

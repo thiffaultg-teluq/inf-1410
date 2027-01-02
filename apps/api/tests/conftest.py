@@ -9,6 +9,7 @@ import json
 import sqlite3
 import time
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -25,10 +26,11 @@ from ventes_de_garage_api.config import get_settings
 from ventes_de_garage_api.db import get_session
 from ventes_de_garage_api.grant_admin import grant_admin
 from ventes_de_garage_api.main import app
-from ventes_de_garage_api.models import User
+from ventes_de_garage_api.models import SellerAccount, User
 from ventes_de_garage_api.stripe_gateway import (
     Checkout,
     CheckoutLine,
+    SellerCapabilities,
     StripeGateway,
 )
 
@@ -102,6 +104,8 @@ class FauxStripe(StripeGateway):
     def __init__(self) -> None:
         self.sessions: dict[str, dict[str, Any]] = {}
         self.remboursements: dict[str, int] = {}
+        # Comptes vendeurs : vrai une fois le formulaire de Stripe complété.
+        self.comptes: dict[str, bool] = {}
         self.en_panne = False
 
     def _appel(self) -> None:
@@ -134,6 +138,20 @@ class FauxStripe(StripeGateway):
         self._appel()
         self.remboursements[idempotency_key] = amount
         return f"re_{idempotency_key}"
+
+    def create_seller_account(self, user: User) -> str:
+        self._appel()
+        self.comptes[f"acct_{user.id}"] = False
+        return f"acct_{user.id}"
+
+    def create_onboarding_url(self, account_id: str) -> str:
+        self._appel()
+        return f"https://stripe.test/{account_id}"
+
+    def get_seller_account(self, account_id: str) -> SellerCapabilities:
+        self._appel()
+        actif = self.comptes[account_id]
+        return SellerCapabilities(charges_enabled=actif, payouts_enabled=actif)
 
     def payer(self, url: str) -> dict[str, Any]:
         """L'acheteur paie. Le webhook n'est pas encore envoyé."""
@@ -299,8 +317,23 @@ def creer_item() -> Callable[..., dict[str, Any]]:
 
 @pytest.fixture
 def vendeur(
-    connecter: Connecter, creer_vente: CreerVente
+    connecter: Connecter, creer_vente: CreerVente, session: Session
 ) -> tuple[TestClient, dict[str, Any]]:
     """Vendeur et son inscription, approuvée parce que la vente est gratuite."""
     client = connecter("Vendeur")
+    activer_vente_en_ligne(session, client)
     return client, inscrire(client, creer_vente(registration_fee=0))
+
+
+def activer_vente_en_ligne(session: Session, client: TestClient) -> None:
+    user_id = client.get("/api/users/me").json()["id"]
+    session.add(
+        SellerAccount(
+            user_id=user_id,
+            stripe_account_id=f"acct_{user_id}",
+            charges_enabled=True,
+            payouts_enabled=True,
+            date_creation=datetime.now(UTC),
+        )
+    )
+    session.commit()

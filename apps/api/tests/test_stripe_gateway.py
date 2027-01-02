@@ -118,6 +118,35 @@ def test_rembourser_avec_une_cle_d_idempotence(simuler: Simuler) -> None:
     assert entetes["Idempotency-Key"] == "cle"
 
 
+def test_compte_vendeur(simuler: Simuler) -> None:
+    http = simuler(
+        (200, {"id": "acct_1", "object": "account"}),
+        (200, {"object": "account_link", "url": "https://connect/1"}),
+        (
+            200,
+            {
+                "id": "acct_1",
+                "object": "account",
+                "charges_enabled": True,
+                "payouts_enabled": False,
+            },
+        ),
+    )
+    passerelle = StripeGateway()
+
+    compte = passerelle.create_seller_account(User(id=3, email="bob@example.com"))
+    assert compte == "acct_1"
+    assert passerelle.create_onboarding_url(compte) == "https://connect/1"
+    etat = passerelle.get_seller_account(compte)
+    assert (etat.charges_enabled, etat.payouts_enabled) == (True, False)
+
+    assert [chemin for _, chemin, _, _ in http.requetes] == [
+        "/v1/accounts",
+        "/v1/account_links",
+        "/v1/accounts/acct_1",
+    ]
+
+
 def test_erreur_de_stripe(simuler: Simuler) -> None:
     simuler(ERREUR)
 

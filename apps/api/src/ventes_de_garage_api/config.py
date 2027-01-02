@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # Sans ces clés, l'API fonctionne, mais les routes de paiement répondent 503.
     stripe_secret_key: SecretStr | None = None
     stripe_webhook_secret: SecretStr | None = None
+    # Les événements des comptes vendeurs (Connect) arrivent d'un webhook séparé, qui a
+    # son propre secret. Inutile avec « stripe listen », qui n'en utilise qu'un.
+    stripe_connect_webhook_secret: SecretStr | None = None
 
     # Adresse du frontend, où Stripe renvoie l'utilisateur après le paiement.
     frontend_url: str = "http://localhost:5173"
