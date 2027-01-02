@@ -454,6 +454,19 @@ class ItemKeyword(Base):
     )
 
 
+class SellerAccount(Base):
+    """Compte Stripe Connect, pour recevoir l'argent des ventes en ligne."""
+
+    __tablename__ = "seller_account"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), primary_key=True)
+    stripe_account_id: Mapped[str] = mapped_column(String(255), unique=True)
+    # Mis à jour par le webhook account.updated.
+    charges_enabled: Mapped[bool]
+    payouts_enabled: Mapped[bool]
+    date_creation: Mapped[datetime]
+
+
 class Cart(Base):
     """Panier d'un utilisateur (un seul chacun)."""
 

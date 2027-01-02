@@ -26,6 +26,7 @@ from ventes_de_garage_api.routes.items import (
     items_with_details,
     offered_participations,
 )
+from ventes_de_garage_api.routes.seller_account import online_seller_ids
 
 router = APIRouter(prefix="/cart", tags=["panier"])
 
@@ -50,6 +51,7 @@ def purchasable_item_ids() -> Select[int]:
         .where(
             ItemStatus.name == ItemStatusName.AVAILABLE,
             Item.sale_mode == SaleMode.ONLINE,
+            Item.user_id.in_(online_seller_ids()),
             Item.id.in_(
                 offered_participations().with_only_columns(ItemParticipation.item_id)
             ),
