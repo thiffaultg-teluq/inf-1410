@@ -277,7 +277,7 @@ erDiagram
     PasswordReset {
         BIGINT Id PK
         BIGINT UserId FK "→ User.Id"
-        CHAR(30) Token
+        CHAR(64) TokenHash UK
         TIMESTAMPTZ CreatedAt
         TIMESTAMPTZ UsedAt
         TIMESTAMPTZ ExpiresAt
@@ -708,16 +708,16 @@ Comptes des utilisateurs de la plateforme. Contient les informations d'identité
 
 ### PasswordReset
 
-Demandes de réinitialisation de mot de passe. Chaque demande génère un jeton unique lié à un utilisateur, valide jusqu'à sa date d'expiration et utilisable une seule fois (`UsedAt`).
+Demandes de réinitialisation de mot de passe. Chaque demande génère un jeton unique lié à un utilisateur, valide jusqu'à sa date d'expiration et utilisable une seule fois (`UsedAt`). Le jeton est seulement envoyé par courriel : la base conserve son empreinte SHA-256 (`TokenHash`), qui ne permet pas de le retrouver. Changer de mot de passe annule les demandes précédentes.
 
-|     | Champ       | Type        | Référence |
-| --- | ----------- | ----------- | --------- |
-| PK  | `Id`        | BIGINT      |           |
-| FK  | `UserId`    | BIGINT      | `User.Id` |
-|     | `Token`     | CHAR(30)    |           |
-|     | `CreatedAt` | TIMESTAMPTZ |           |
-|     | `UsedAt`    | TIMESTAMPTZ |           |
-|     | `ExpiresAt` | TIMESTAMPTZ |           |
+|     | Champ       | Type             | Référence |
+| --- | ----------- | ---------------- | --------- |
+| PK  | `Id`        | BIGINT           |           |
+| FK  | `UserId`    | BIGINT           | `User.Id` |
+|     | `TokenHash` | CHAR(64), UNIQUE |           |
+|     | `CreatedAt` | TIMESTAMPTZ      |           |
+|     | `UsedAt`    | TIMESTAMPTZ      |           |
+|     | `ExpiresAt` | TIMESTAMPTZ      |           |
 
 ### Permission
 
