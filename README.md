@@ -36,6 +36,12 @@ cd apps/web && npm run dev            # 4. frontend (autre terminal) : http://lo
 
 La page d'accueil affiche l'état de l'API et de la base de données.
 
+Pour gérer les régions, les ventes de garage et les rôles, il faut un administrateur. Créer d'abord un compte (`POST /api/auth/register`), puis :
+
+```bash
+uv run python -m ventes_de_garage_api.grant_admin courriel@example.com
+```
+
 ### Vérifications (mêmes que le CI)
 
 ```bash

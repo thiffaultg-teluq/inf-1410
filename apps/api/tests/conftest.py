@@ -3,34 +3,57 @@
 Les tests n'ont donc pas besoin de PostgreSQL pour rouler.
 """
 
+import sqlite3
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
-from ventes_de_garage_api import models  # noqa: F401  (enregistre les tables dans Base.metadata)
-from ventes_de_garage_api.db import Base, get_session
+from ventes_de_garage_api.config import get_settings
+from ventes_de_garage_api.db import get_session
+from ventes_de_garage_api.grant_admin import grant_admin
 from ventes_de_garage_api.main import app
 
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 MOT_DE_PASSE = "correct-horse-battery"
 
 Connecter = Callable[[str], TestClient]
 
 
+@pytest.fixture(scope="session")
+def base_migree(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Base créée une seule fois par les vraies migrations, avec leurs références."""
+    fichier = tmp_path_factory.mktemp("base") / "migree.db"
+    with pytest.MonkeyPatch.context() as patch:
+        # migrations/env.py lit l'adresse dans la configuration de l'API.
+        patch.setenv("DATABASE_URL", f"sqlite:///{fichier.as_posix()}")
+        get_settings.cache_clear()
+        command.upgrade(Config(ALEMBIC_INI), "head")
+    get_settings.cache_clear()
+    return fichier
+
+
 @pytest.fixture
-def engine() -> Iterator[Engine]:
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+def engine(base_migree: Path) -> Iterator[Engine]:
+    """Copie en mémoire de la base migrée : chaque test part d'une base neuve."""
+
+    def copier() -> sqlite3.Connection:
+        memoire = sqlite3.connect(":memory:", check_same_thread=False)
+        source = sqlite3.connect(base_migree)
+        source.backup(memoire)
+        source.close()
+        return memoire
+
+    engine = create_engine("sqlite://", creator=copier, poolclass=StaticPool)
     # SQLite ignore les clés étrangères par défaut, contrairement à PostgreSQL.
     event.listen(
         engine, "connect", lambda dbapi, _: dbapi.execute("PRAGMA foreign_keys=ON")
     )
-    Base.metadata.create_all(engine)
     yield engine
     engine.dispose()
 
@@ -76,3 +99,10 @@ def connecter(client: TestClient) -> Connecter:
         return nouveau
 
     return _connecter
+
+
+@pytest.fixture
+def admin(connecter: Connecter, session: Session) -> TestClient:
+    client = connecter("Admin")
+    grant_admin(session, "admin@example.com")
+    return client
