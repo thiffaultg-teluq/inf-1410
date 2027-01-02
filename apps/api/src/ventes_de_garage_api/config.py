@@ -1,6 +1,7 @@
 """Configuration de l'application, lue dans les variables d'environnement (ou un fichier .env)."""
 
 import secrets
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 
@@ -38,6 +39,11 @@ class Settings(BaseSettings):
     # Les événements des comptes vendeurs (Connect) arrivent d'un webhook séparé, qui a
     # son propre secret. Inutile avec « stripe listen », qui n'en utilise qu'un.
     stripe_connect_webhook_secret: SecretStr | None = None
+
+    # Pourcentages du prix des items vendus en ligne. Les frais de service (taxables)
+    # sont payés par l'acheteur; la commission est retenue sur la part du vendeur.
+    service_fee_percent: Decimal = Field(default=Decimal(0), ge=0, le=100)
+    commission_percent: Decimal = Field(default=Decimal(0), ge=0, le=100)
 
     # Adresse du frontend, où Stripe renvoie l'utilisateur après le paiement.
     frontend_url: str = "http://localhost:5173"

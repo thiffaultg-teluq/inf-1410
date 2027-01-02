@@ -118,6 +118,30 @@ def test_rembourser_avec_une_cle_d_idempotence(simuler: Simuler) -> None:
     assert entetes["Idempotency-Key"] == "cle"
 
 
+def test_verser_et_reprendre_la_part_du_vendeur(simuler: Simuler) -> None:
+    http = simuler(
+        (200, {"id": "pi_1", "object": "payment_intent", "latest_charge": "ch_1"}),
+        (200, {"id": "tr_1", "object": "transfer"}),
+        (200, {"id": "trr_1", "object": "transfer_reversal"}),
+    )
+    passerelle = StripeGateway()
+
+    assert passerelle.transfer("pi_1", "acct_1", 2850, "cle") == "tr_1"
+    assert passerelle.reverse_transfer("tr_1", 2850, "cle-2") == "trr_1"
+
+    _, (_, chemin, champs, entetes), (_, chemin_reprise, montant, _) = http.requetes
+    assert chemin == "/v1/transfers"
+    assert champs == {
+        "amount": ["2850"],
+        "currency": ["cad"],
+        "destination": ["acct_1"],
+        "source_transaction": ["ch_1"],
+    }
+    assert entetes["Idempotency-Key"] == "cle"
+    assert chemin_reprise == "/v1/transfers/tr_1/reversals"
+    assert montant == {"amount": ["2850"]}
+
+
 def test_compte_vendeur(simuler: Simuler) -> None:
     http = simuler(
         (200, {"id": "acct_1", "object": "account"}),

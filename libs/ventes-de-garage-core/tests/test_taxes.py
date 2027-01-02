@@ -1,5 +1,7 @@
+from decimal import Decimal
+
 import pytest
-from ventes_de_garage_core.taxes import add_taxes
+from ventes_de_garage_core.taxes import add_taxes, percentage_fee
 
 
 @pytest.mark.parametrize(
@@ -21,3 +23,11 @@ def test_taxes(sous_total: int, tps: int, tvq: int, total: int) -> None:
 def test_montant_negatif() -> None:
     with pytest.raises(ValueError, match="négatif"):
         add_taxes(-1)
+
+
+@pytest.mark.parametrize(
+    ("montant", "pourcentage", "frais"),
+    [(2500, "0", 0), (2500, "10", 250), (250, "2.5", 6), (50, "5", 3)],
+)
+def test_frais_en_pourcentage(montant: int, pourcentage: str, frais: int) -> None:
+    assert percentage_fee(montant, Decimal(pourcentage)) == frais

@@ -306,11 +306,14 @@ class Payment(Base):
     __tablename__ = "payment"
     __table_args__ = (
         CheckConstraint(
-            "(participation_id IS NULL) <> (merchant_participation_id IS NULL)",
+            "CASE WHEN participation_id IS NULL THEN 0 ELSE 1 END"
+            " + CASE WHEN merchant_participation_id IS NULL THEN 0 ELSE 1 END"
+            " + CASE WHEN order_id IS NULL THEN 0 ELSE 1 END = 1",
             name="single_target",
         ),
         _single_collected_payment("participation_id"),
         _single_collected_payment("merchant_participation_id"),
+        _single_collected_payment("order_id"),
     )
 
     id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
@@ -321,6 +324,7 @@ class Payment(Base):
     merchant_participation_id: Mapped[int | None] = mapped_column(
         ForeignKey("merchant_participation.id"), index=True
     )
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("order.id"), index=True)
     payment_status_id: Mapped[int] = mapped_column(ForeignKey("payment_status.id"))
     # En cents, taxes comprises.
     amount: Mapped[int]
@@ -340,10 +344,18 @@ class Refund(Base):
 
     id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
     payment_id: Mapped[int] = mapped_column(ForeignKey("payment.id"), index=True)
+    # Renseigné si le remboursement vise la partie d'un seul vendeur.
+    seller_order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("seller_order.id"), index=True
+    )
     # En cents.
     amount: Mapped[int]
     reason: Mapped[str] = mapped_column(String(255))
     stripe_refund_id: Mapped[str] = mapped_column(String(255), unique=True)
+    # Reprise de l'argent déjà versé au vendeur.
+    stripe_transfer_reversal_id: Mapped[str | None] = mapped_column(
+        String(255), unique=True
+    )
     requested_by_user_id: Mapped[int] = mapped_column(ForeignKey("user.id"))
     date_creation: Mapped[datetime]
 
@@ -488,3 +500,110 @@ class CartItem(Base):
         ForeignKey("item.id"), primary_key=True, index=True
     )
     date_added: Mapped[datetime]
+
+
+class OrderStatusName(StrEnum):
+    PENDING = "en attente"
+    PAID = "payée"
+    EXPIRED = "expirée"
+    CANCELLED = "annulée"
+    REFUNDED = "remboursée"
+
+
+class OrderStatus(ReferenceTable):
+    __tablename__ = "order_status"
+
+
+class Order(Base):
+    """Commande d'un acheteur, qui peut contenir des items de plusieurs vendeurs.
+
+    « order » est un mot réservé, comme « user » (voir User).
+    """
+
+    __tablename__ = "order"
+    __table_args__ = (
+        CheckConstraint("total = subtotal + service_fee + gst + qst", name="total"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    # Nul pour une vente sur place.
+    buyer_user_id: Mapped[int | None] = mapped_column(ForeignKey("user.id"), index=True)
+    order_status_id: Mapped[int] = mapped_column(ForeignKey("order_status.id"))
+    # Mêmes valeurs que SaleMode.
+    channel: Mapped[str] = mapped_column(String(20))
+    # Montants en cents. Les taxes s'appliquent seulement aux frais de service.
+    subtotal: Mapped[int]
+    service_fee: Mapped[int]
+    gst: Mapped[int]
+    qst: Mapped[int]
+    total: Mapped[int]
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    date_creation: Mapped[datetime]
+    date_paid: Mapped[datetime | None]
+
+
+class SellerOrderStatusName(StrEnum):
+    TO_PREPARE = "à préparer"
+    READY = "prête à récupérer"
+    PICKED_UP = "récupérée"
+    CANCELLED = "annulée"
+    REFUNDED = "remboursée"
+
+
+class SellerOrderStatus(ReferenceTable):
+    __tablename__ = "seller_order_status"
+
+
+class SellerOrder(Base):
+    """Partie d'une commande qui revient à un vendeur, pour un lieu de récupération."""
+
+    __tablename__ = "seller_order"
+    __table_args__ = (
+        CheckConstraint(
+            "payout_amount = subtotal - application_fee", name="payout_amount"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("order.id"), index=True)
+    seller_user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), index=True)
+    pickup_participation_id: Mapped[int] = mapped_column(
+        ForeignKey("participation.id"), index=True
+    )
+    seller_order_status_id: Mapped[int] = mapped_column(
+        ForeignKey("seller_order_status.id")
+    )
+    # Montants en cents.
+    subtotal: Mapped[int]
+    application_fee: Mapped[int]
+    payout_amount: Mapped[int]
+    stripe_transfer_id: Mapped[str | None] = mapped_column(String(255), unique=True)
+    date_picked_up: Mapped[datetime | None]
+
+
+class OrderItem(Base):
+    """Titre et prix sont copiés : l'historique reste exact si l'item change."""
+
+    __tablename__ = "order_item"
+    __table_args__ = (
+        # Empêche de vendre deux fois le même item.
+        Index(
+            "uq_order_item_item_id_active",
+            "item_id",
+            unique=True,
+            postgresql_where=text("is_active"),
+            sqlite_where=text("is_active"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    seller_order_id: Mapped[int] = mapped_column(
+        ForeignKey("seller_order.id"), index=True
+    )
+    item_id: Mapped[int] = mapped_column(ForeignKey("item.id"), index=True)
+    title: Mapped[str] = mapped_column(String(150))
+    # En cents.
+    unit_price: Mapped[int]
+    # Faux quand la vente est expirée, annulée ou remboursée. Un index ne peut pas lire
+    # le statut dans une autre table, d'où cette colonne.
+    is_active: Mapped[bool]

@@ -605,6 +605,7 @@ erDiagram
         BIGINT ItemId FK "→ Item.Id"
         VARCHAR(150) Title
         INTEGER UnitPrice
+        BOOLEAN IsActive
     }
 ```
 
@@ -1053,7 +1054,7 @@ Table de référence des statuts possibles de la partie d'une commande revenant 
 
 ### OrderItem
 
-Item vendu dans le cadre d'une commande. Le titre et le prix sont copiés au moment de l'achat afin que l'historique reste exact même si l'item est modifié par la suite. Un index unique partiel sur `ItemId` (pour les ventes encore actives) empêche qu'un même item soit vendu deux fois. Une vente n'est plus active si la commande est expirée, annulée ou remboursée, ou si la partie du vendeur (`SellerOrder`) est annulée ou remboursée : l'item peut alors être revendu, même si le reste de la commande est maintenu.
+Item vendu dans le cadre d'une commande. Le titre et le prix sont copiés au moment de l'achat afin que l'historique reste exact même si l'item est modifié par la suite. Un index unique partiel sur `ItemId` (pour les ventes encore actives) empêche qu'un même item soit vendu deux fois. Une vente n'est plus active si la commande est expirée, annulée ou remboursée, ou si la partie du vendeur (`SellerOrder`) est annulée ou remboursée : l'item peut alors être revendu, même si le reste de la commande est maintenu. `IsActive` conserve cette information, car un index ne peut pas lire le statut dans une autre table.
 
 |     | Champ           | Type         | Référence        |
 | --- | --------------- | ------------ | ---------------- |
@@ -1062,6 +1063,7 @@ Item vendu dans le cadre d'une commande. Le titre et le prix sont copiés au mom
 | FK  | `ItemId`        | BIGINT       | `Item.Id`        |
 |     | `Title`         | VARCHAR(150) |                  |
 |     | `UnitPrice`     | INTEGER      |                  |
+|     | `IsActive`      | BOOLEAN      |                  |
 
 ### Payment
 

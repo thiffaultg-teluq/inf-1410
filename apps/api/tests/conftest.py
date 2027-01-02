@@ -104,6 +104,9 @@ class FauxStripe(StripeGateway):
     def __init__(self) -> None:
         self.sessions: dict[str, dict[str, Any]] = {}
         self.remboursements: dict[str, int] = {}
+        # Argent versé aux vendeurs (compte, montant), puis repris.
+        self.virements: dict[str, tuple[str, int]] = {}
+        self.reprises: dict[str, int] = {}
         # Comptes vendeurs : vrai une fois le formulaire de Stripe complété.
         self.comptes: dict[str, bool] = {}
         self.en_panne = False
@@ -138,6 +141,25 @@ class FauxStripe(StripeGateway):
         self._appel()
         self.remboursements[idempotency_key] = amount
         return f"re_{idempotency_key}"
+
+    def transfer(
+        self,
+        payment_intent_id: str,
+        account_id: str,
+        amount: int,
+        idempotency_key: str,
+    ) -> str:
+        self._appel()
+        self.virements[f"tr_{idempotency_key}"] = (account_id, amount)
+        return f"tr_{idempotency_key}"
+
+    def reverse_transfer(
+        self, transfer_id: str, amount: int, idempotency_key: str
+    ) -> str:
+        self._appel()
+        assert self.virements[transfer_id][1] == amount
+        self.reprises[transfer_id] = amount
+        return f"trr_{idempotency_key}"
 
     def create_seller_account(self, user: User) -> str:
         self._appel()

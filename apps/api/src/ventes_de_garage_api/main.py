@@ -13,6 +13,7 @@ from ventes_de_garage_api.routes import (
     health,
     items,
     merchants,
+    orders,
     participations,
     payments,
     regions,
@@ -35,5 +36,6 @@ app.include_router(merchants.router, prefix="/api")
 app.include_router(payments.router, prefix="/api")
 app.include_router(seller_account.router, prefix="/api")
 app.include_router(cart.router, prefix="/api")
+app.include_router(orders.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(roles.router, prefix="/api")
