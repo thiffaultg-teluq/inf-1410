@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import PostalCodeSearch from './PostalCodeSearch.tsx'
 
 type Health = {
   status: 'ok' | 'degraded'
@@ -24,6 +25,7 @@ function App() {
   return (
     <main>
       <h1>Ventes de garage</h1>
+      <PostalCodeSearch />
       <h2>État du système</h2>
       {state.kind === 'loading' && <p>Vérification…</p>}
       {state.kind === 'error' && (
