@@ -6,7 +6,7 @@ Chaque modèle hérite de ventes_de_garage_api.db.Base ; Alembic les détecte
 grâce à l'import de ce module dans migrations/env.py.
 """
 
-from datetime import datetime
+from datetime import datetime, time
 from enum import StrEnum
 from string import ascii_uppercase, digits
 
@@ -17,8 +17,9 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 from ventes_de_garage_api.db import Base
 
@@ -162,3 +163,54 @@ class UserRole(Base):
     region_id: Mapped[int | None] = mapped_column(ForeignKey("region.id"))
     assigned_by_user_id: Mapped[int] = mapped_column(ForeignKey("user.id"))
     date_assigned: Mapped[datetime]
+
+
+class RegistrationStatusName(StrEnum):
+    """Statuts d'une inscription à une vente de garage."""
+
+    PENDING = "en attente de paiement"
+    APPROVED = "approuvée"
+    REFUSED = "refusée"
+    CANCELLED = "annulée"
+
+
+class RegistrationFees:
+    """Frais d'inscription en cents, figés au moment de l'inscription."""
+
+    fee_subtotal: Mapped[int]
+    fee_gst: Mapped[int]
+    fee_qst: Mapped[int]
+    fee_total: Mapped[int]
+
+    @declared_attr.directive
+    def __table_args__(cls) -> tuple[CheckConstraint, ...]:
+        return (
+            CheckConstraint(
+                "fee_total = fee_subtotal + fee_gst + fee_qst", name="fee_total"
+            ),
+        )
+
+
+class ParticipationStatus(ReferenceTable):
+    __tablename__ = "participation_status"
+
+
+class Participation(RegistrationFees, Base):
+    """Inscription d'un vendeur à une vente de garage."""
+
+    __tablename__ = "participation"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), index=True)
+    garage_sale_id: Mapped[int] = mapped_column(
+        ForeignKey("garage_sale.id"), index=True
+    )
+    address: Mapped[str] = mapped_column(String(96))
+    postal_code: Mapped[str] = mapped_column(CHAR(6))
+    # Heure locale de la vente, sans fuseau horaire.
+    hour_opening: Mapped[time]
+    hour_closing: Mapped[time]
+    description: Mapped[str] = mapped_column(Text)
+    participation_status_id: Mapped[int] = mapped_column(
+        ForeignKey("participation_status.id")
+    )

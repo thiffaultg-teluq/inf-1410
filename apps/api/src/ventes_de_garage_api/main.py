@@ -7,7 +7,14 @@ En développement, le serveur Vite fait la même chose avec son proxy.
 
 from fastapi import FastAPI
 
-from ventes_de_garage_api.routes import garage_sales, health, regions, roles, users
+from ventes_de_garage_api.routes import (
+    garage_sales,
+    health,
+    participations,
+    regions,
+    roles,
+    users,
+)
 
 app = FastAPI(
     title="Ventes de garage",
@@ -17,5 +24,6 @@ app = FastAPI(
 app.include_router(health.router, prefix="/api")
 app.include_router(regions.router, prefix="/api")
 app.include_router(garage_sales.router, prefix="/api")
+app.include_router(participations.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(roles.router, prefix="/api")
