@@ -18,6 +18,7 @@ from ventes_de_garage_api.models import (
     Refund,
     StripeEvent,
 )
+from ventes_de_garage_api.orders import close_order_payment, confirm_order_payment
 from ventes_de_garage_api.registration_payments import (
     close_registration_payment,
     confirm_registration_payment,
@@ -32,6 +33,7 @@ class PaymentOut(BaseModel):
     id: int
     participation_id: int | None
     merchant_participation_id: int | None
+    order_id: int | None
     status: str
     # Montants en cents, taxes comprises.
     amount: int
@@ -59,6 +61,7 @@ def list_my_payments(user: CurrentUser, session: SessionDep) -> list[PaymentOut]
             id=payment.id,
             participation_id=payment.participation_id,
             merchant_participation_id=payment.merchant_participation_id,
+            order_id=payment.order_id,
             status=status_name,
             amount=payment.amount,
             refunded_amount=refunded_amount,
@@ -131,11 +134,15 @@ def _process(
         # Session créée ailleurs que dans cette application.
         return
     payment = session.get_one(Payment, int(payment_id))
+    if payment.order_id is not None:
+        confirm, close = confirm_order_payment, close_order_payment
+    else:
+        confirm, close = confirm_registration_payment, close_registration_payment
     match event_type:
         case "checkout.session.completed" | "checkout.session.async_payment_succeeded":
             if content["payment_status"] == "paid":
-                confirm_registration_payment(session, stripe, payment, content)
+                confirm(session, stripe, payment, content)
         case "checkout.session.expired":
-            close_registration_payment(session, payment, PaymentStatusName.EXPIRED)
+            close(session, payment, PaymentStatusName.EXPIRED)
         case "checkout.session.async_payment_failed":
-            close_registration_payment(session, payment, PaymentStatusName.FAILED)
+            close(session, payment, PaymentStatusName.FAILED)

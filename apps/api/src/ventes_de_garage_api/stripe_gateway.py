@@ -117,6 +117,44 @@ class StripeGateway:
             )
         return refund.id
 
+    def transfer(
+        self,
+        payment_intent_id: str,
+        account_id: str,
+        amount: int,
+        idempotency_key: str,
+    ) -> str:
+        """Verse au vendeur sa part d'un paiement et renvoie l'id Stripe."""
+        client = self._client
+        with _stripe_errors():
+            charge = client.v1.payment_intents.retrieve(payment_intent_id).latest_charge
+            if charge is None:
+                raise RuntimeError(f"Aucun encaissement pour {payment_intent_id}.")
+            transfer = client.v1.transfers.create(
+                {
+                    "amount": amount,
+                    "currency": CURRENCY,
+                    "destination": account_id,
+                    # Lie le virement au paiement : Stripe attend que l'argent soit
+                    # disponible au lieu de refuser.
+                    "source_transaction": charge
+                    if isinstance(charge, str)
+                    else charge.id,
+                },
+                {"idempotency_key": idempotency_key},
+            )
+        return transfer.id
+
+    def reverse_transfer(
+        self, transfer_id: str, amount: int, idempotency_key: str
+    ) -> str:
+        """Reprend l'argent versé à un vendeur et renvoie l'id Stripe."""
+        with _stripe_errors():
+            reversal = self._client.v1.transfers.reversals.create(
+                transfer_id, {"amount": amount}, {"idempotency_key": idempotency_key}
+            )
+        return reversal.id
+
     def read_event(self, payload: bytes, signature: str) -> dict[str, Any]:
         """Vérifie que le webhook vient bien de Stripe et renvoie son contenu."""
         settings = get_settings()

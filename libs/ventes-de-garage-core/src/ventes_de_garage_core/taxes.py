@@ -1,6 +1,7 @@
-"""Taxes de vente du Québec. Tous les montants sont en cents."""
+"""Taxes de vente du Québec et frais. Tous les montants sont en cents."""
 
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 # En millièmes de pour cent, pour calculer sans nombres à virgule flottante.
 GST_RATE = 5_000  # TPS : 5 %
@@ -28,6 +29,12 @@ def add_taxes(subtotal: int) -> TaxedAmount:
         gst=_percentage(subtotal, GST_RATE),
         qst=_percentage(subtotal, QST_RATE),
     )
+
+
+def percentage_fee(amount: int, percent: Decimal) -> int:
+    """Calcule des frais en pourcentage d'un montant, arrondis au cent près."""
+    fee = Decimal(amount) * percent / 100
+    return int(fee.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def _percentage(amount: int, rate: int) -> int:

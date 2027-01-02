@@ -4,7 +4,7 @@ Ordre des verrous, toujours le même pour éviter les interblocages :
 l'inscription d'abord, le paiement ensuite.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -23,7 +23,9 @@ from ventes_de_garage_api.models import (
     RegistrationStatusName,
     User,
 )
+from ventes_de_garage_api.orders import cancel_participation_orders
 from ventes_de_garage_api.payments import (
+    CHECKOUT_DURATION,
     record_collected,
     refund_payment,
     set_payment_status,
@@ -39,9 +41,6 @@ from ventes_de_garage_api.stripe_gateway import (
 type Registration = Participation | MerchantParticipation
 
 ACTIVE_STATUSES = (RegistrationStatusName.PENDING, RegistrationStatusName.APPROVED)
-
-# Stripe exige au moins 30 minutes; la marge couvre le délai de la requête.
-CHECKOUT_DURATION = timedelta(minutes=35)
 
 
 def get_registration_status(
@@ -121,10 +120,17 @@ def close_registration(
     reason: str,
     requested_by: User,
 ) -> None:
-    """Refuse ou annule une inscription verrouillée, et rembourse ce qui est payé."""
+    """Refuse ou annule une inscription verrouillée, et rembourse ce qui est payé.
+
+    Les commandes qui devaient être récupérées chez ce vendeur sont remboursées aussi.
+    """
     # Si Stripe vient d'encaisser, le webhook trouvera l'inscription fermée et
     # remboursera lui-même (voir confirm_registration_payment).
     _close_pending_checkout(session, stripe, registration)
+    if isinstance(registration, Participation):
+        cancel_participation_orders(
+            session, stripe, registration, reason=reason, requested_by=requested_by
+        )
     payment = session.scalar(
         select(Payment)
         .join(PaymentStatus, Payment.payment_status_id == PaymentStatus.id)
