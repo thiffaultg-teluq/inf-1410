@@ -452,3 +452,26 @@ class ItemKeyword(Base):
     keyword_id: Mapped[int] = mapped_column(
         ForeignKey("keyword.id"), primary_key=True, index=True
     )
+
+
+class Cart(Base):
+    """Panier d'un utilisateur (un seul chacun)."""
+
+    __tablename__ = "cart"
+
+    id: Mapped[int] = mapped_column(BigIntId, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), unique=True)
+    date_creation: Mapped[datetime]
+    date_updated: Mapped[datetime]
+
+
+class CartItem(Base):
+    """Pas de quantité : chaque item est un objet unique."""
+
+    __tablename__ = "cart_item"
+
+    cart_id: Mapped[int] = mapped_column(ForeignKey("cart.id"), primary_key=True)
+    item_id: Mapped[int] = mapped_column(
+        ForeignKey("item.id"), primary_key=True, index=True
+    )
+    date_added: Mapped[datetime]
