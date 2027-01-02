@@ -3,7 +3,11 @@
 Les tests n'ont donc pas besoin de PostgreSQL pour rouler.
 """
 
+import hashlib
+import hmac
+import json
 import sqlite3
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -11,7 +15,9 @@ from typing import Any
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -19,6 +25,12 @@ from ventes_de_garage_api.config import get_settings
 from ventes_de_garage_api.db import get_session
 from ventes_de_garage_api.grant_admin import grant_admin
 from ventes_de_garage_api.main import app
+from ventes_de_garage_api.models import User
+from ventes_de_garage_api.stripe_gateway import (
+    Checkout,
+    CheckoutLine,
+    StripeGateway,
+)
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 MOT_DE_PASSE = "correct-horse-battery"
@@ -79,6 +91,101 @@ def client(engine: Engine) -> Iterator[TestClient]:
     with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+SECRET_WEBHOOK = "whsec_test"
+
+
+class FauxStripe(StripeGateway):
+    """Retient les appels au lieu de les envoyer. Les webhooks restent vérifiés."""
+
+    def __init__(self) -> None:
+        self.sessions: dict[str, dict[str, Any]] = {}
+        self.remboursements: dict[str, int] = {}
+        self.en_panne = False
+
+    def _appel(self) -> None:
+        if self.en_panne:
+            raise HTTPException(502, detail="panne")
+
+    def create_checkout(
+        self, user: User, payment_id: int, lines: list[CheckoutLine], expires_at: int
+    ) -> Checkout:
+        self._appel()
+        session_id = f"cs_{len(self.sessions) + 1}"
+        self.sessions[session_id] = {
+            "id": session_id,
+            "status": "open",
+            "payment_status": "unpaid",
+            "amount_total": sum(line.amount for line in lines),
+            "payment_intent": f"pi_{session_id}",
+            "customer": user.stripe_customer_id or f"cus_{user.id}",
+            "metadata": {"payment_id": str(payment_id)},
+        }
+        return Checkout(session_id, f"https://stripe.test/{session_id}")
+
+    def close_checkout(self, session_id: str) -> bool:
+        self._appel()
+        if self.sessions[session_id]["status"] == "open":
+            self.sessions[session_id]["status"] = "expired"
+        return self.sessions[session_id]["status"] != "complete"
+
+    def refund(self, payment_intent_id: str, amount: int, idempotency_key: str) -> str:
+        self._appel()
+        self.remboursements[idempotency_key] = amount
+        return f"re_{idempotency_key}"
+
+    def payer(self, url: str) -> dict[str, Any]:
+        """L'acheteur paie. Le webhook n'est pas encore envoyé."""
+        checkout = self.sessions[url.rsplit("/", 1)[1]]
+        assert checkout["status"] == "open"
+        checkout |= {"status": "complete", "payment_status": "paid"}
+        return checkout
+
+
+@pytest.fixture
+def stripe(client: TestClient) -> FauxStripe:
+    faux = FauxStripe()
+    app.dependency_overrides[StripeGateway] = lambda: faux
+    return faux
+
+
+EnvoyerWebhook = Callable[..., Any]
+
+
+@pytest.fixture
+def envoyer_webhook(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> EnvoyerWebhook:
+    """Envoie un événement signé, comme le ferait Stripe."""
+    monkeypatch.setattr(
+        get_settings(), "stripe_webhook_secret", SecretStr(SECRET_WEBHOOK)
+    )
+
+    def _envoyer(
+        objet: dict[str, Any],
+        type_: str = "checkout.session.completed",
+        id_: str | None = None,
+        secret: str = SECRET_WEBHOOK,
+    ) -> Any:
+        corps = json.dumps(
+            {
+                "id": id_ or f"evt_{type_}_{objet['id']}",
+                "type": type_,
+                "data": {"object": objet},
+            }
+        )
+        moment = int(time.time())
+        signature = hmac.new(
+            secret.encode(), f"{moment}.{corps}".encode(), hashlib.sha256
+        ).hexdigest()
+        return client.post(
+            "/api/stripe/webhook",
+            content=corps,
+            headers={"Stripe-Signature": f"t={moment},v1={signature}"},
+        )
+
+    return _envoyer
 
 
 @pytest.fixture

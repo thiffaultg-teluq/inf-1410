@@ -32,6 +32,13 @@ class Settings(BaseSettings):
         default_factory=lambda: SecretStr(secrets.token_urlsafe(32)), min_length=32
     )
 
+    # Sans ces clés, l'API fonctionne, mais les routes de paiement répondent 503.
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+
+    # Adresse du frontend, où Stripe renvoie l'utilisateur après le paiement.
+    frontend_url: str = "http://localhost:5173"
+
 
 @lru_cache
 def get_settings() -> Settings:
